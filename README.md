@@ -107,6 +107,7 @@ Sticks read right and up as `+1`, left and down as `-1`, on every device and ren
 createOnScreenDevice(options)         // Create touch controls
 assignDeviceToPlayer(deviceId, playerIndex)  // Assign device to player
 removeDevice(deviceId)                // Remove device, its controls and its player assignment
+dispose()                             // Remove every device and listener, eg: when leaving the game screen
 
 // Input queries (any device)
 isButtonPressed(button)               // button: 0-16 or 'A', 'B', 'X', 'Y', etc.

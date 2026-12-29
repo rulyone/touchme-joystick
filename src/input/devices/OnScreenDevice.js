@@ -29,6 +29,8 @@ export class OnScreenDevice extends InputDevice {
 
         this.controls = new Map();
         this.activeTouches = new Map();
+        this._pressedControls = new Map(); // button index -> controls holding it
+        this._uiTouchActive = false;
 
         this._setupEventListeners();
     }
@@ -155,13 +157,23 @@ export class OnScreenDevice extends InputDevice {
 
         control.on('press', (data) => {
             if (data.buttonIndex !== undefined) {
+                if (!this._pressedControls.has(data.buttonIndex)) {
+                    this._pressedControls.set(data.buttonIndex, new Set());
+                }
+                this._pressedControls.get(data.buttonIndex).add(control);
                 this.buttons[data.buttonIndex].update(true, true);
             }
         });
 
         control.on('release', (data) => {
             if (data.buttonIndex !== undefined) {
-                this.buttons[data.buttonIndex].update(false, false);
+                const holding = this._pressedControls.get(data.buttonIndex);
+                holding?.delete(control);
+
+                // Another control with the same button may still be held
+                if (!holding?.size) {
+                    this.buttons[data.buttonIndex].update(false, false);
+                }
             }
         });
 
@@ -206,9 +218,6 @@ export class OnScreenDevice extends InputDevice {
         event.preventDefault();
         this._endLostTouches(event);
 
-        // Check if any control was touched
-        let touchedAnyControl = false;
-
         for (let i = 0; i < event.changedTouches.length; i++) {
             const touch = event.changedTouches[i];
             const screenX = touch.clientX;
@@ -228,19 +237,25 @@ export class OnScreenDevice extends InputDevice {
 
             this.activeTouches.set(touch.identifier, {
                 controls: touchedControls,
+                startedOnControl: touchedControls.length > 0,
                 lastX: screenX,
                 lastY: screenY,
                 radiusX: normalizedRadius.x,
                 radiusY: normalizedRadius.y
             });
-
-            if (touchedControls.length > 0) {
-                touchedAnyControl = true;
-            }
         }
-        // Notify renderer about UI touch state
+        this._updateUITouch();
+    }
+
+    // Tell the renderer when the first finger lands on a control, and when the last one lifts.
+    // A finger that slides off its control still counts, or it would start to move the camera
+    _updateUITouch() {
+        const active = [...this.activeTouches.values()].some(touch => touch.startedOnControl);
+        if (active === this._uiTouchActive) return;
+
+        this._uiTouchActive = active;
         if (this.renderer.setUITouchActive) {
-            this.renderer.setUITouchActive(touchedAnyControl);
+            this.renderer.setUITouchActive(active);
         }
     }
 
@@ -292,6 +307,7 @@ export class OnScreenDevice extends InputDevice {
         for (let i = 0; i < event.changedTouches.length; i++) {
             this._endTouch(event.changedTouches[i]);
         }
+        this._updateUITouch();
     }
 
     _endTouch(touch) {
@@ -326,6 +342,8 @@ export class OnScreenDevice extends InputDevice {
         }
         this.controls.clear();
         this.activeTouches.clear();
+        this._pressedControls.clear();
+        this._updateUITouch();
 
         // Remove event listeners from all canvases
         if (this.renderer.getAllCanvases) {

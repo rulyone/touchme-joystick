@@ -8,7 +8,7 @@ export function advance(ms) {
     now += ms;
 }
 
-const pads = [];
+export const pads = []; // what navigator.getGamepads() returns
 Object.defineProperty(globalThis, 'navigator', {
     value: { getGamepads: () => pads },
     configurable: true
@@ -22,6 +22,7 @@ const BUTTON_EVENTS = ['buttondown', 'buttonup', 'buttonpress', 'buttonlongpress
 export function createManager() {
     globalThis.window = new EventTarget();
     globalThis.document = new EventTarget();
+    pads.length = 0;
     return new InputManager();
 }
 
@@ -94,26 +95,38 @@ export function createTouchSetup() {
     };
 }
 
-// A manager with one physical gamepad, connected through the window event.
-export function createGamepadSetup({ held = false, axes = [0, 0, 0, 0] } = {}) {
-    const button = (pressed) => ({ pressed, touched: pressed, value: pressed ? 1 : 0 });
-    const pad = {
-        index: 0,
-        axes,
-        buttons: Array.from({ length: 17 }, (_, i) => button(held && i === 0))
-    };
-    pads[0] = pad;
+const padButton = (pressed) => ({ pressed, touched: pressed, value: pressed ? 1 : 0 });
 
+export function createPad({ index = 0, held = false, axes = [0, 0, 0, 0] } = {}) {
+    return {
+        index,
+        axes,
+        buttons: Array.from({ length: 17 }, (_, i) => padButton(held && i === 0))
+    };
+}
+
+export function plugIn(pad) {
+    pads[pad.index] = pad;
+    window.dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: pad }));
+}
+
+export function unplug(pad) {
+    pads[pad.index] = null;
+    window.dispatchEvent(Object.assign(new Event('gamepaddisconnected'), { gamepad: pad }));
+}
+
+// A manager with one physical gamepad, connected through the window event.
+export function createGamepadSetup(options) {
     const manager = createManager();
     const events = recordEvents(manager);
-    const connected = new Event('gamepadconnected');
-    connected.gamepad = pad;
-    window.dispatchEvent(connected);
+    const pad = createPad(options);
+    plugIn(pad);
 
     return {
         manager,
         events,
-        press: () => { pad.buttons[0] = button(true); },
-        release: () => { pad.buttons[0] = button(false); }
+        pad,
+        press: () => { pad.buttons[0] = padButton(true); },
+        release: () => { pad.buttons[0] = padButton(false); }
     };
 }

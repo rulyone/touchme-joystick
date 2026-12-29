@@ -17,6 +17,10 @@ export class InputDevice extends EventEmitter {
     }
 
     update(deltaTime) {
+        this._updateButtons();
+    }
+
+    _updateButtons() {
         this.timestamp = performance.now();
 
         // Commit every button first, so listeners see a consistent frame
@@ -60,8 +64,24 @@ export class InputDevice extends EventEmitter {
     }
 
     disconnect() {
+        if (!this.connected) return;
+
+        this._releaseAll();
         this.connected = false;
         this.emit('disconnected', { device: this });
+    }
+
+    // Let go of every button and axis, so a game never waits for a buttonup that can't come
+    _releaseAll() {
+        this.axes.fill(0);
+        this.buttons.forEach(button => button.update(false, false));
+
+        // Twice, a press that no frame had seen yet is reported first and released after
+        this._updateButtons();
+        this._updateButtons();
+
+        // Settle, in case a listener got us here in the middle of an update
+        this.buttons.forEach(button => button.commit());
     }
 
     // Release everything the device holds. Subclasses with more to clean up should override this
