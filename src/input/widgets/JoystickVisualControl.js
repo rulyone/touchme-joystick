@@ -1,4 +1,5 @@
 import { VisualControl } from "./VisualControl.js";
+import { applyDeadzone } from "../core/Deadzone.js";
 
 // Joystick Control
 export class JoystickVisualControl extends VisualControl {
@@ -158,16 +159,10 @@ export class JoystickVisualControl extends VisualControl {
     _setValueFromOffset({ x: offsetX, y: offsetY }) {
         const maxDist = this.size * 0.7;
         
-        // Calculate angle and distance from center
-        const angle = Math.atan2(offsetY, offsetX);
-        const distance = Math.sqrt(offsetX * offsetX + offsetY * offsetY);
-        
-        // Normalize distance to 0-1 range
-        let normalizedDistance = Math.min(distance / maxDist, 1);
-        
-        // Start with circular coordinates
-        let x = Math.cos(angle) * normalizedDistance;
-        let y = Math.sin(angle) * normalizedDistance;
+        // Start with circular coordinates, 1 is as far as the knob goes
+        const reach = Math.max(Math.hypot(offsetX, offsetY), maxDist);
+        let x = offsetX / reach;
+        let y = offsetY / reach;
         
         // Apply the "rounded rectangle" transformation
         // Factor between 1.0 (circle) and 1.414 (square)
@@ -181,12 +176,7 @@ export class JoystickVisualControl extends VisualControl {
         x = Math.max(-1, Math.min(1, x));
         y = Math.max(-1, Math.min(1, y));
         
-        this.currentValue.x = x;
-        this.currentValue.y = y;
-
-        // Apply deadzone
-        if (Math.abs(this.currentValue.x) < this.deadzone) this.currentValue.x = 0;
-        if (Math.abs(this.currentValue.y) < this.deadzone) this.currentValue.y = 0;
+        this.currentValue = applyDeadzone(x, y, this.deadzone);
 
         this._updateKnobPosition();
 

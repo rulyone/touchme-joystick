@@ -1,5 +1,6 @@
 import { InputDevice } from "./InputDevice.js";
 import { Button } from "../core/Button.js";
+import { applyDeadzone } from "../core/Deadzone.js";
 
 // Gamepad Input Device
 export class GamepadDevice extends InputDevice {
@@ -41,13 +42,22 @@ export class GamepadDevice extends InputDevice {
         
         this.gamepad = gamepad;
         
-        // Update axes with deadzone
+        // Update axes
         for (let i = 0; i < gamepad.axes.length; i++) {
-            let value = gamepad.axes[i];
-            if (this.invertYAxis && (i === 1 || i === 3)) {
-                value = 0 - value; // -value would turn 0 into -0
+            const value = gamepad.axes[i];
+            const isInverted = this.invertYAxis && (i === 1 || i === 3);
+            this.axes[i] = isInverted ? 0 - value : value; // -value would turn 0 into -0
+        }
+
+        // Apply the deadzone, the first four axes are two sticks
+        for (let i = 0; i < this.axes.length; i++) {
+            if (i < 4 && i + 1 < this.axes.length) {
+                const { x, y } = applyDeadzone(this.axes[i], this.axes[i + 1], this.deadzone);
+                this.axes[i] = x;
+                this.axes[++i] = y;
+            } else {
+                this.axes[i] = applyDeadzone(this.axes[i], 0, this.deadzone).x;
             }
-            this.axes[i] = Math.abs(value) < this.deadzone ? 0 : value;
         }
         
         // Update buttons

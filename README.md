@@ -275,6 +275,19 @@ const device = inputManager.createOnScreenDevice({
 
 > **Changed:** a thumb holding a joystick used to press buttons. If your game was built around that, use `stickPressesButtons: true`.
 
+### Deadzone
+Sticks ignore movements smaller than the deadzone, `0.1` by default. From there they grow smoothly from 0, in the exact direction of the thumb.
+```javascript
+const joystick = device.createJoystick({ id: 'joystick', position: { x: 100, y: 300 }, size: 60, deadzone: 0.05 });
+
+// Worn gamepads may need a bigger one
+inputManager.on('gamepadconnected', (e) => {
+  e.device.deadzone = 0.2;
+});
+```
+
+> **Changed:** each axis used to have its own deadzone, so sticks jumped from 0 to `0.1` and almost straight directions became exactly straight. Values at full tilt are the same, smaller ones are now a bit lower. If your game needs exactly straight directions (eg: in a menu), compare `stick.x` and `stick.y` and use the biggest.
+
 ### Joystick Gate Shape
 ```javascript
 // Configure joystick response curve

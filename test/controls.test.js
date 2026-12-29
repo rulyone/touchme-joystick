@@ -51,9 +51,9 @@ describe('options set to 0 or empty', () => {
     });
 
     it('are kept by gamepads, from the first reading', () => {
-        const { pad } = createGamepadSetup({ axes: [0.05, 0.5, 0, 0] });
-        assert.deepEqual(new GamepadDevice(pad, { deadzone: 0 }).axes, [0.05, -0.5, 0, 0]);
-        assert.deepEqual(new GamepadDevice(pad).axes, [0, -0.5, 0, 0]);
+        const { pad } = createGamepadSetup({ axes: [0.05, 0, 0, 1] });
+        assert.deepEqual(new GamepadDevice(pad, { deadzone: 0 }).axes, [0.05, 0, 0, -1]);
+        assert.deepEqual(new GamepadDevice(pad).axes, [0, 0, 0, -1]);
     });
 });
 
@@ -102,22 +102,22 @@ describe('axischange', () => {
         const { manager, pad } = createGamepadSetup();
         const changes = record(manager);
         manager.update();
-        pad.axes = [0.5, 0, 0, 0];
+        pad.axes = [1, 0, 0, 0];
         manager.update();
         manager.update();
-        pad.axes = [0.6, 0, 0, 0];
+        pad.axes = [-1, 0, 0, 0];
         manager.update();
         pad.axes = [0, 0, 0, 0];
         manager.update();
-        assert.deepEqual(changes, [[0, 0.5, 0], [0, 0.6, 0], [0, 0, 0]]);
+        assert.deepEqual(changes, [[0, 1, 0], [0, -1, 0], [0, 0, 0]]);
     });
 
     it('returns to 0 when a gamepad is unplugged', () => {
-        const { manager, pad } = createGamepadSetup({ axes: [0.5, 0, 0, 0] });
+        const { manager, pad } = createGamepadSetup({ axes: [1, 0, 0, 0] });
         const changes = record(manager);
         manager.update();
         unplug(pad);
-        assert.deepEqual(changes, [[0, 0.5, 0], [0, 0, 0]]);
+        assert.deepEqual(changes, [[0, 1, 0], [0, 0, 0]]);
     });
 });
 
