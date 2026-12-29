@@ -3,10 +3,12 @@ import { JoystickVisualControl } from "../widgets/JoystickVisualControl.js";
 import { ButtonVisualControl } from "../widgets/ButtonVisualControl.js";
 import { Button } from "../core/Button.js";
 
+let nextDeviceNumber = 1;
+
 // Touch Input Device
 export class OnScreenDevice extends InputDevice {
     constructor(options = {}) {
-        super('touch-' + Date.now());
+        super('touch-' + nextDeviceNumber++);
 
         this.renderer = options.renderer;
         this.inputManager = options.inputManager;
@@ -202,6 +204,7 @@ export class OnScreenDevice extends InputDevice {
 
     _handleTouchStart(event) {
         event.preventDefault();
+        this._endLostTouches(event);
 
         // Check if any control was touched
         let touchedAnyControl = false;
@@ -287,16 +290,32 @@ export class OnScreenDevice extends InputDevice {
         event.preventDefault();
 
         for (let i = 0; i < event.changedTouches.length; i++) {
-            const touch = event.changedTouches[i];
+            this._endTouch(event.changedTouches[i]);
+        }
+    }
 
-            const touchData = this.activeTouches.get(touch.identifier);
-            if (!touchData) continue;
+    _endTouch(touch) {
+        const touchData = this.activeTouches.get(touch.identifier);
+        if (!touchData) return;
 
-            touchData.controls.forEach(control => {
-                control.handleTouchEnd(touch);
-            });
+        touchData.controls.forEach(control => {
+            control.handleTouchEnd(touch);
+        });
 
-            this.activeTouches.delete(touch.identifier);
+        this.activeTouches.delete(touch.identifier);
+    }
+
+    // Browsers can drop a touchend (eg: when an alert opens), which would leave its controls held
+    _endLostTouches(event) {
+        const started = Array.from(event.changedTouches, touch => touch.identifier);
+        const onScreen = event.touches && Array.from(event.touches, touch => touch.identifier);
+
+        for (const identifier of [...this.activeTouches.keys()]) {
+            const isReused = started.includes(identifier);
+            const isGone = onScreen && identifier !== 'mouse' && !onScreen.includes(identifier);
+            if (isReused || isGone) {
+                this._endTouch({ identifier });
+            }
         }
     }
 
@@ -306,6 +325,7 @@ export class OnScreenDevice extends InputDevice {
             control.dispose();
         }
         this.controls.clear();
+        this.activeTouches.clear();
 
         // Remove event listeners from all canvases
         if (this.renderer.getAllCanvases) {
@@ -316,6 +336,12 @@ export class OnScreenDevice extends InputDevice {
         } else if (this.renderer.getCanvas) {
             const canvas = this.renderer.getCanvas();
             this._removeCanvasListeners(canvas);
+        }
+
+        // Only attached during a mouse drag
+        if (this._boundHandlers) {
+            document.removeEventListener('mousemove', this._boundHandlers.mouseMove);
+            document.removeEventListener('mouseup', this._boundHandlers.mouseUp);
         }
 
         this.disconnect();
@@ -329,8 +355,5 @@ export class OnScreenDevice extends InputDevice {
         canvas.removeEventListener('touchend', this._boundHandlers.touchEnd);
         canvas.removeEventListener('touchcancel', this._boundHandlers.touchEnd);
         canvas.removeEventListener('mousedown', this._boundHandlers.mouseDown);
-        canvas.removeEventListener('mousemove', this._boundHandlers.mouseMove);
-        canvas.removeEventListener('mouseup', this._boundHandlers.mouseUp);
-        canvas.removeEventListener('mouseleave', this._boundHandlers.mouseUp);
     }
 }

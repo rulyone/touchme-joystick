@@ -93,8 +93,4 @@ export class GamepadDevice extends InputDevice {
             });
         }
     }
-    
-    dispose() {
-        this.disconnect();
-    }
 }

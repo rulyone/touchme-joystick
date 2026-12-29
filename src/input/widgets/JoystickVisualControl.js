@@ -97,6 +97,9 @@ export class JoystickVisualControl extends VisualControl {
     }
 
     handleTouchStart(touch, screenX, screenY) {
+        // The stick belongs to the finger that grabbed it until that finger lifts
+        if (this.touchId !== null) return;
+
         const expectedCanvasId = this.renderer?.visualToCanvas?.get(this.baseVisual?.id);
         const worldPos = this._getWorldPosition(screenX, screenY, expectedCanvasId);
 

@@ -12,9 +12,13 @@ export class ButtonVisualControl extends VisualControl {
         this.labelColor = options.labelColor || '#ffffff';
 
         this.isTouched = false;
+        this._touchIds = new Set(); // every finger on this button
     }
 
     handleTouchStart(touch, screenX, screenY) {
+        this._touchIds.add(touch.identifier);
+        if (this.isTouched) return; // already held by another finger
+
         this.touchId = touch.identifier;
         this.isTouched = true;
         this.setHighlight(true);
@@ -30,16 +34,22 @@ export class ButtonVisualControl extends VisualControl {
     }
 
     handleTouchEnd(touch) {
-        if (this.touchId === touch.identifier) {
-            this.touchId = null;
-            this.isTouched = false;
-            this.setHighlight(false);
+        if (!this._touchIds.delete(touch.identifier)) return;
 
-            this.emit('release', {
-                buttonIndex: this.buttonIndex,
-                touchId: touch.identifier
-            });
+        if (this._touchIds.size > 0) {
+            // Still held by another finger
+            this.touchId = this._touchIds.values().next().value;
+            return;
         }
+
+        this.touchId = null;
+        this.isTouched = false;
+        this.setHighlight(false);
+
+        this.emit('release', {
+            buttonIndex: this.buttonIndex,
+            touchId: touch.identifier
+        });
     }
 
     updateVisualState(visualMode = 'touch-only', playerIndex = 0) {

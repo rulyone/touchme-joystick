@@ -64,6 +64,11 @@ export class InputDevice extends EventEmitter {
         this.emit('disconnected', { device: this });
     }
 
+    // Release everything the device holds. Subclasses with more to clean up should override this
+    dispose() {
+        this.disconnect();
+    }
+
     getState() {
         return {
             id: this.id,

@@ -416,8 +416,15 @@ export class InputManager extends EventEmitter {
     removeDevice(deviceId) {
         const device = this.devices.get(deviceId);
         if (device) {
-            device.disconnect();
             this.devices.delete(deviceId);
+
+            for (const [playerIndex, playerDevice] of [...this.playerDevices]) {
+                if (playerDevice === device) {
+                    this.unassignPlayer(playerIndex);
+                }
+            }
+
+            device.dispose();
         }
     }
 

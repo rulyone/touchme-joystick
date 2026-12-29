@@ -18,9 +18,10 @@ const { InputManager } = await import('../../src/input/core/InputManager.js');
 
 const BUTTON_EVENTS = ['buttondown', 'buttonup', 'buttonpress', 'buttonlongpress'];
 
-// InputManager listens on window for gamepads; a fresh one keeps tests isolated.
-function createManager() {
+// The input code listens on window and document; fresh ones keep tests isolated.
+export function createManager() {
     globalThis.window = new EventTarget();
+    globalThis.document = new EventTarget();
     return new InputManager();
 }
 
@@ -32,32 +33,64 @@ function recordEvents(manager) {
     return events;
 }
 
-// A manager with one on-screen button (index 0) driven by real touch events.
-export function createTouchSetup() {
+// A renderer whose screen and world coordinates match, and that keeps track of its visuals.
+export function createRenderer() {
     const canvas = new EventTarget();
-    const renderer = {
+    const visuals = new Set();
+    return {
+        canvas,
+        visuals,
         getCanvas: () => canvas,
         screenToWorld: (x, y) => ({ x, y }),
-        createVisual: () => ({}),
+        createVisual: (type) => {
+            const visual = { type };
+            visuals.add(visual);
+            return visual;
+        },
         updateVisual() {},
-        removeVisual() {}
+        removeVisual: (visual) => visuals.delete(visual)
     };
+}
+
+export const BUTTON_AT = { x: 100, y: 100 };
+export const STICK_AT = { x: 300, y: 100 };
+
+// A manager with one on-screen device, assigned to player 0, that has a button (index 0)
+// and a left joystick, driven by touch events.
+export function createTouchSetup() {
+    const renderer = createRenderer();
+    const { canvas } = renderer;
     const manager = createManager();
     const device = manager.createOnScreenDevice({ renderer });
     manager.assignDeviceToPlayer(device.id, 0);
-    device.createButton({ id: 'a', position: { x: 100, y: 100 }, size: 30, buttonIndex: 0 });
+    device.createButton({ id: 'a', position: BUTTON_AT, size: 30, buttonIndex: 0 });
+    device.createJoystick({ id: 'stick', position: STICK_AT, size: 60 });
 
-    const fire = (type) => {
+    // onScreen lists the ids of every finger still down, like TouchEvent.touches
+    const touch = (type, id, { x, y }, onScreen) => {
         const event = new Event(type, { cancelable: true });
-        event.changedTouches = [{ identifier: 1, clientX: 100, clientY: 100 }];
+        event.changedTouches = [{ identifier: id, clientX: x, clientY: y }];
+        if (onScreen) event.touches = onScreen.map((identifier) => ({ identifier }));
         canvas.dispatchEvent(event);
+        return event;
+    };
+    const mouse = (target, type, { x, y }) => {
+        const event = new Event(type, { cancelable: true });
+        Object.assign(event, { clientX: x, clientY: y });
+        target.dispatchEvent(event);
+        return event;
     };
 
     return {
         manager,
+        device,
+        renderer,
+        canvas,
+        touch,
+        mouse,
         events: recordEvents(manager),
-        press: () => fire('touchstart'),
-        release: () => fire('touchend')
+        press: () => touch('touchstart', 1, BUTTON_AT),
+        release: () => touch('touchend', 1, BUTTON_AT)
     };
 }
 

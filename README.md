@@ -28,6 +28,7 @@ You also have other Demos in joycanvasmin.html (supports multiplayer), joythreej
 
 ```javascript
 import { InputManager, StandardMapping } from './touchme-joystick/src/input/core/InputManager.js';
+import { Canvas2DRenderer } from './touchme-joystick/src/input/renderers/Canvas2DRenderer.js';
 ```
 
 ## Quick Start
@@ -43,11 +44,13 @@ const thumbRadius = 20; // default if not passed as param
 const device = inputManager.createOnScreenDevice({ renderer: renderer, thumbRadius: thumbRadius });
 
 const joystick = device.createJoystick({
+  id: 'joystick',
   position: { x: 100, y: 300 },
   size: 60
 });
 
 const buttonA = device.createButton({
+  id: 'buttonA',
   position: { x: 400, y: 300 },
   size: 30,
   buttonIndex: StandardMapping.buttons.A, //can be any index, but StandardMapping is encouraged for physical Gamepad support
@@ -77,7 +80,7 @@ update();
 // Player 1
 const device1 = inputManager.createOnScreenDevice({ renderer: renderer1 });
 inputManager.assignDeviceToPlayer(device1.id, 0);
-const p1_joystick = device1.createJoystick({ position: { x: 100, y: 300 } });
+const p1_joystick = device1.createJoystick({ id: 'p1_joystick', position: { x: 100, y: 300 }, size: 60 });
 
 // Player 2 - Physical gamepad auto-assigns
 inputManager.on('gamepadconnected', (e) => {
@@ -99,6 +102,7 @@ Button state advances once per `inputManager.update()`. Call it once per frame, 
 // Devices
 createOnScreenDevice(options)         // Create touch controls
 assignDeviceToPlayer(deviceId, playerIndex)  // Assign device to player
+removeDevice(deviceId)                // Remove device, its controls and its player assignment
 
 // Input queries (any device)
 isButtonPressed(button)               // button: 0-16 or 'A', 'B', 'X', 'Y', etc.
