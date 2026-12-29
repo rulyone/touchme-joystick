@@ -291,10 +291,13 @@ const joystick = device.createJoystick({
   // Optional: where it reacts to touches, in fractions of the canvas. By default the left half
   // for the left stick and the right half for the right stick
   area: { left: 0, right: 0.5, top: 0.3, bottom: 1 },
-  hideUntilTouched: true  // Optional: only show it while a thumb holds it, false by default
+  hideUntilTouched: true, // Optional: only show it while a thumb holds it, false by default
+  followThumb: true       // Optional: see below, false by default
 });
 ```
 Buttons inside the area go first, so they still work.
+
+With `followThumb`, a thumb that slides past the joystick drags it along. Players can turn around right away, without going back to where they started. It works for joysticks that aren't floating too, they go back to their place when the thumb lifts.
 
 ### Sharp Controls on Phones
 A canvas looks blurry on high-resolution screens unless it has more pixels than its size on the page. `setSize()` takes care of that:
@@ -329,12 +332,23 @@ Sticks ignore movements smaller than the deadzone, `0.1` by default. From there 
 const joystick = device.createJoystick({ id: 'joystick', position: { x: 100, y: 300 }, size: 60, deadzone: 0.05 });
 
 // Worn gamepads may need a bigger one
-inputManager.on('gamepadconnected', (e) => {
-  e.device.deadzone = 0.2;
-});
+const inputManager = new InputManager({ gamepad: { deadzone: 0.2 } });
 ```
 
 > **Changed:** each axis used to have its own deadzone, so sticks jumped from 0 to `0.1` and almost straight directions became exactly straight. Values at full tilt are the same, smaller ones are now a bit lower. If your game needs exactly straight directions (eg: in a menu), compare `stick.x` and `stick.y` and use the biggest.
+
+### Gamepad Options
+```javascript
+const inputManager = new InputManager({
+  gamepad: {
+    deadzone: 0.2,            // 0.1 by default
+    invertYAxis: false,       // Sticks read up as -1, like the browser reports them. true by default
+    vibrateOnConnect: false,  // true by default
+    logConnections: false     // Don't write to the console when they connect, true by default
+  }
+});
+```
+To change one of them later, eg: in a settings menu, use `deadzone` and `invertYAxis` of the devices in `inputManager.getGamepads()`.
 
 ### Joystick Gate Shape
 ```javascript

@@ -122,9 +122,19 @@ export interface PlayerInput {
     devices: InputDevice[];
 }
 
+export interface InputManagerOptions {
+    /** For every gamepad that connects. */
+    gamepad?: GamepadDeviceOptions & {
+        /** True by default. */
+        vibrateOnConnect?: boolean;
+        /** Write to the console when gamepads connect and disconnect, true by default. */
+        logConnections?: boolean;
+    };
+}
+
 export interface InputManager extends EventEmitter<InputEvents> {}
 export class InputManager {
-    constructor();
+    constructor(options?: InputManagerOptions);
 
     readonly supportsGamepad: boolean;
 
@@ -316,6 +326,8 @@ export interface JoystickOptions extends ControlOptions {
     floating?: boolean;
     /** Where a floating joystick reacts, in fractions of the canvas. By default the half of its side. */
     area?: Partial<JoystickArea>;
+    /** Get dragged along by a thumb that slides past it, false by default. */
+    followThumb?: boolean;
     /** Only show a floating joystick while a thumb holds it, false by default. */
     hideUntilTouched?: boolean;
 }
@@ -360,6 +372,7 @@ export interface JoystickControl extends Control {
     gateFactor: number;
     readonly floating: boolean;
     readonly hideUntilTouched: boolean;
+    followThumb: boolean;
     area: JoystickArea;
     readonly currentValue: Readonly<StickValue>;
 }

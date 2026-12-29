@@ -26,7 +26,9 @@ export class JoystickVisualControl extends VisualControl {
         };
         // Only for floating joysticks, players couldn't find the others
         this.hideUntilTouched = this.floating && (options.hideUntilTouched ?? false);
-        this._heldCenter = null; // where a floating joystick is while it's held
+        // Get dragged along by a thumb that goes further than the knob can
+        this.followThumb = options.followThumb ?? false;
+        this._heldCenter = null; // where the joystick is while it's held, if that's not its position
 
         // Same as the stick axes: right and up are positive
         this.currentValue = { x: 0, y: 0 };
@@ -99,7 +101,7 @@ export class JoystickVisualControl extends VisualControl {
         }
     }
 
-    // Where the stick is right now, its position unless it's floating under a finger
+    // Where the stick is right now, its position unless a finger took it somewhere else
     get _center() {
         return this._heldCenter ?? this._position;
     }
@@ -160,7 +162,26 @@ export class JoystickVisualControl extends VisualControl {
             return;
         }
 
+        if (this.followThumb) {
+            this._follow(worldPos);
+        }
         this._setValueFromOffset(this._getOffset(worldPos));
+    }
+
+    // Move just enough to have the thumb at full tilt, so it can turn around right away
+    _follow({ x, y }) {
+        const center = this._center;
+        const distance = Math.hypot(x - center.x, y - center.y);
+        const maxDist = this.size * 0.7;
+        if (distance <= maxDist) return;
+
+        const step = 1 - maxDist / distance;
+        this._heldCenter = {
+            ...center,
+            x: center.x + (x - center.x) * step,
+            y: center.y + (y - center.y) * step
+        };
+        this._updateBasePosition();
     }
 
     _setValueFromOffset({ x: offsetX, y: offsetY }) {

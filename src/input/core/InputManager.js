@@ -8,8 +8,14 @@ export { StandardMapping, DefaultKeys };
 
 // Main Input Manager
 export class InputManager extends EventEmitter {
-    constructor() {
+    constructor(options = {}) {
         super();
+        // deadzone and invertYAxis are for every gamepad, the others for when they connect
+        const { vibrateOnConnect = true, logConnections = true, ...gamepadOptions } = options.gamepad ?? {};
+        this._vibrateOnConnect = vibrateOnConnect;
+        this._logConnections = logConnections;
+        this._gamepadOptions = gamepadOptions;
+
         this.devices = new Map();
 
         this.playerDevices = new Map(); // player index -> its devices, the last one assigned goes last
@@ -94,17 +100,23 @@ export class InputManager extends EventEmitter {
 
     _setupGamepadListeners() {
         this._onGamepadConnected = (e) => {
-            console.log('Physical gamepad connected:', e.gamepad);
+            this._log('Physical gamepad connected:', e.gamepad);
             this._handleGamepadConnected(e.gamepad);
         };
 
         this._onGamepadDisconnected = (e) => {
-            console.log('Physical gamepad disconnected:', e.gamepad);
+            this._log('Physical gamepad disconnected:', e.gamepad);
             this._handleGamepadDisconnected(e.gamepad);
         };
 
         window.addEventListener('gamepadconnected', this._onGamepadConnected);
         window.addEventListener('gamepaddisconnected', this._onGamepadDisconnected);
+    }
+
+    _log(...message) {
+        if (this._logConnections) {
+            console.log(...message);
+        }
     }
 
     // Gamepads that connected before this manager existed don't send an event anymore.
@@ -134,7 +146,7 @@ export class InputManager extends EventEmitter {
         }
 
         // Create new GamepadDevice device
-        const gamepadDevice = new GamepadDevice(gamepad);
+        const gamepadDevice = new GamepadDevice(gamepad, this._gamepadOptions);
         this.addDevice(gamepadDevice);
 
         // Auto-assign to next available player slot
@@ -143,10 +155,12 @@ export class InputManager extends EventEmitter {
             if (!this.playerDevices.has(i)) {
                 this.assignDeviceToPlayer(gamepadDevice.id, i);
                 playerIndex = i;
-                console.log(`Assigned gamepad to Player ${i + 1}`);
+                this._log(`Assigned gamepad to Player ${i + 1}`);
                 
                 // Vibrate to confirm assignment
-                gamepadDevice.vibrate(200, 0.5, 1.0);
+                if (this._vibrateOnConnect) {
+                    gamepadDevice.vibrate(200, 0.5, 1.0);
+                }
                 break;
             }
         }
@@ -158,7 +172,7 @@ export class InputManager extends EventEmitter {
             playerIndex: playerIndex
         });
 
-        if (playerIndex === null) {
+        if (playerIndex === null && this._logConnections) {
             console.warn('No available player slots for gamepad');
         }
 

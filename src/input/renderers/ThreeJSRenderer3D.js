@@ -20,7 +20,7 @@ export class ThreeJSRenderer3D extends ThreeJSRenderer {
     }
     
     _createButtonGeometry(size) {
-        return new THREE.CylinderGeometry(size, size, size * THICKNESS, 32);
+        return new THREE.CylinderGeometry(size, size, size * THICKNESS, 64);
     }
     
     // On the top of the cylinder. That is y before the button is rotated to face the camera

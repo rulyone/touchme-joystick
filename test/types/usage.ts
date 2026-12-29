@@ -15,7 +15,7 @@ const device = inputManager.createOnScreenDevice({ renderer, thumbRadius: 20, st
 
 const joystick = device.createJoystick({
     id: 'joystick', position: { x: 100, y: 300 }, size: 60, color: 0xffffff, knobColor: '#ff8800', opacity: 0.5,
-    deadzone: 0.05, floating: true, area: { top: 0.3 }, hideUntilTouched: true,
+    deadzone: 0.05, floating: true, area: { top: 0.3 }, hideUntilTouched: true, followThumb: true,
     axisX: StandardMapping.axes.RIGHT_STICK_X, axisY: StandardMapping.axes.RIGHT_STICK_Y
 });
 joystick.position = { x: 90, y: window.innerHeight - 90 };
@@ -47,6 +47,8 @@ inputManager
     })
     .on('buttonup', (event) => { const duration: number = event.duration; })
     .on('axischange', ({ axis, value }) => { const sum: number = axis + value; });
+
+new InputManager({ gamepad: { deadzone: 0.2, invertYAxis: false, vibrateOnConnect: false, logConnections: false } }).dispose();
 
 const composite = new CompositeCanvasRenderer();
 composite.addCanvas('player1', canvas);

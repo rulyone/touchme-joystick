@@ -1,7 +1,7 @@
 import { AbstractRenderer } from "./AbstractRenderer.js";
 import * as THREE from 'three';
 
-const SEGMENTS = 32;
+const SEGMENTS = 64;
 const LABEL_PIXELS = 256; // font size in the texture of a label
 
 // Draws flat controls on the Z=0 plane of a scene. Works with any orthographic or perspective camera
