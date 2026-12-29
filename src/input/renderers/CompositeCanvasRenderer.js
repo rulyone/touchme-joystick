@@ -10,6 +10,7 @@ export class CompositeCanvasRenderer extends AbstractRenderer {
         this.visualToCanvas = new Map(); // visual.id -> canvas id
         this._renderPending = false;
         this.activeCanvasId = null; // Track which canvas is currently active
+        this._canvasListeners = new Set();
     }
     
     addCanvas(id, canvas) {
@@ -25,6 +26,13 @@ export class CompositeCanvasRenderer extends AbstractRenderer {
                 bottom: rect.bottom
             }
         });
+        this._canvasListeners.forEach(callback => callback(canvas));
+    }
+    
+    // Calls back with every canvas added from now on. Returns a function to stop it
+    onCanvasAdded(callback) {
+        this._canvasListeners.add(callback);
+        return () => this._canvasListeners.delete(callback);
     }
     
     // Size of a canvas on the page. It gets enough pixels to look sharp on the screen, while

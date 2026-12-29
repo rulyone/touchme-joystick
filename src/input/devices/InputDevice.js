@@ -1,4 +1,5 @@
 import { EventEmitter } from '../core/EventEmitter.js';
+import { Button } from '../core/Button.js';
 
 // Presses held at least this long are long presses
 const LONG_PRESS_MS = 500;
@@ -15,6 +16,14 @@ export class InputDevice extends EventEmitter {
         this._lastAxes = []; // as last reported by axischange
         this.buttons = [];
         this.mapping = 'standard';
+    }
+
+    // The button with this index, devices can have more than a standard gamepad
+    _getButton(index) {
+        while (this.buttons.length <= index) {
+            this.buttons.push(new Button(this.buttons.length));
+        }
+        return this.buttons[index];
     }
 
     update(deltaTime) {

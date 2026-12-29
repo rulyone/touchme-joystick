@@ -153,7 +153,7 @@ removeDevice(deviceId)                // Remove device, its controls and its pla
 dispose()                             // Remove every device and listener, eg: when leaving the game screen
 
 // Input queries (any device)
-isButtonPressed(button)               // button: 0-16 or 'A', 'B', 'X', 'Y', etc.
+isButtonPressed(button)               // button: any index or 'A', 'B', 'X', 'Y', etc.
 isButtonJustPressed(button)           // True on first frame pressed
 isButtonJustReleased(button)          // True on first frame released
 getStick(stick)                       // stick: 'LEFT' or 'RIGHT', returns {x, y}
@@ -222,6 +222,12 @@ StandardMapping.axes = {
 // Canvas2D
 import { Canvas2DRenderer } from './touchme-joystick/src/input/renderers/Canvas2DRenderer.js';
 const renderer = new Canvas2DRenderer(canvas);
+
+// Canvas2D with several canvases, eg: one per player. Canvases can be added at any time
+import { CompositeCanvasRenderer } from './touchme-joystick/src/input/renderers/CompositeCanvasRenderer.js';
+const renderer = new CompositeCanvasRenderer();
+renderer.addCanvas('player1', canvas1);
+renderer.setActiveCanvas('player1'); // new controls go to this canvas
 
 // Three.js
 import { ThreeJSRenderer } from './touchme-joystick/src/input/renderers/ThreeJSRenderer.js';
