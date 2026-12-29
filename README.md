@@ -1,6 +1,6 @@
 # TouchMeJoystick
 
-Unified input handling for web games - supports touch controls, physical gamepads, and multi-player.
+Unified input handling for web games - supports touch controls, physical gamepads, keyboards, and multi-player.
 
 You can create your Virtual Touch Joysticks and buttons on Canvas HTML, ThreeJS scenes, or you can customize it further for any other rendering library by simply extending AbstractRendering class
 
@@ -18,7 +18,7 @@ You also have other Demos in [joyfloating.html](joyfloating.html) (floating joys
 
 ## Features
 
-- 🎮 **Multi-device**: Touch, Physical gamepad, keyboard (coming soon)
+- 🎮 **Multi-device**: Touch, Physical gamepad, keyboard
 - 👥 **Multi-player**: Up to 4 players with independent controls  
 - 📱 **Touch-optimized**: Visual on-screen controls
 - 🎯 **Unified API**: One interface for all input types
@@ -74,6 +74,48 @@ function update() {
 update();
 ```
 
+## Keyboard
+
+```javascript
+inputManager.createKeyboardDevice();
+```
+
+That's all for a single player: `getStick()` and `isButtonPressed()` read every device.
+
+| Keys | Input |
+|---|---|
+| WASD, arrows | Left stick |
+| Space | A |
+| J, K, L | X, B, Y |
+| Q, E | LB, RB |
+| Enter | START |
+
+Use `keys` to choose your own. It replaces the default keys, add `...DefaultKeys` to extend them:
+
+```javascript
+import { InputManager, DefaultKeys } from './touchme-joystick/src/input/core/InputManager.js';
+
+inputManager.createKeyboardDevice({
+  keys: {
+    ...DefaultKeys,
+    KeyF: 'RT',                     // any StandardMapping button name, or a button index
+    ArrowUp: 'RIGHT_STICK_UP',      // LEFT_STICK_ or RIGHT_STICK_ and UP, DOWN, LEFT or RIGHT
+    ArrowDown: 'RIGHT_STICK_DOWN'
+  }
+});
+```
+
+Keys are [`KeyboardEvent.code`](https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code) values. They are positions on the keyboard, so WASD is in the same place on every layout. Text fields and browser shortcuts keep working.
+
+Two players can share a keyboard with one device each. A player has one device, so assigning a keyboard replaces the player's touch controls:
+
+```javascript
+const keyboard1 = inputManager.createKeyboardDevice({ keys: { KeyA: 'LEFT_STICK_LEFT', KeyD: 'LEFT_STICK_RIGHT', Space: 'A' } });
+const keyboard2 = inputManager.createKeyboardDevice({ keys: { ArrowLeft: 'LEFT_STICK_LEFT', ArrowRight: 'LEFT_STICK_RIGHT', Enter: 'A' } });
+inputManager.assignDeviceToPlayer(keyboard1.id, 0);
+inputManager.assignDeviceToPlayer(keyboard2.id, 1);
+```
+
 ## Multi-Player
 
 ```javascript
@@ -105,6 +147,7 @@ Sticks read right and up as `+1`, left and down as `-1`, on every device and ren
 ```javascript
 // Devices
 createOnScreenDevice(options)         // Create touch controls
+createKeyboardDevice(options)         // Use the keyboard, options: { keys }
 assignDeviceToPlayer(deviceId, playerIndex)  // Assign device to player
 removeDevice(deviceId)                // Remove device, its controls and its player assignment
 dispose()                             // Remove every device and listener, eg: when leaving the game screen

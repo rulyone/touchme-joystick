@@ -19,12 +19,12 @@
     </style>
 </head>
 <body>
-    <div id="info">Touch anywhere on the left to move, anywhere on the right to aim and shoot. Hold A to go faster.</div>
+    <div id="info">Touch anywhere on the left to move, anywhere on the right to aim and shoot. Hold A to go faster.<br>With a keyboard: WASD to move, arrows to aim and shoot, Space to go faster.</div>
     <canvas id="game"></canvas>
     <canvas id="controls"></canvas>
 
     <script type="module">
-        import { InputManager, StandardMapping } from './src/input/core/InputManager.js';
+        import { InputManager, StandardMapping, DefaultKeys } from './src/input/core/InputManager.js';
         import { Canvas2DRenderer } from './src/input/renderers/Canvas2DRenderer.js';
 
         const game = document.getElementById('game');
@@ -60,6 +60,17 @@
             buttonIndex: StandardMapping.buttons.A,
             label: 'A',
             color: '#ff4444'
+        });
+
+        // WASD moves by default, here the arrows aim instead of moving too
+        inputManager.createKeyboardDevice({
+            keys: {
+                ...DefaultKeys,
+                ArrowUp: 'RIGHT_STICK_UP',
+                ArrowDown: 'RIGHT_STICK_DOWN',
+                ArrowLeft: 'RIGHT_STICK_LEFT',
+                ArrowRight: 'RIGHT_STICK_RIGHT'
+            }
         });
 
         const player = { x: window.innerWidth / 2, y: window.innerHeight / 2, angle: 0 };
