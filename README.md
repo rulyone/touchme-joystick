@@ -291,10 +291,13 @@ const joystick = device.createJoystick({
   // Optional: where it reacts to touches, in fractions of the canvas. By default the left half
   // for the left stick and the right half for the right stick
   area: { left: 0, right: 0.5, top: 0.3, bottom: 1 },
-  hideUntilTouched: true  // Optional: only show it while a thumb holds it, false by default
+  hideUntilTouched: true, // Optional: only show it while a thumb holds it, false by default
+  followThumb: true       // Optional: see below, false by default
 });
 ```
 Buttons inside the area go first, so they still work.
+
+With `followThumb`, a thumb that slides past the joystick drags it along. Players can turn around right away, without going back to where they started. It works for joysticks that aren't floating too, they go back to their place when the thumb lifts.
 
 ### Sharp Controls on Phones
 A canvas looks blurry on high-resolution screens unless it has more pixels than its size on the page. `setSize()` takes care of that:

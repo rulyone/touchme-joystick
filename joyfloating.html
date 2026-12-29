@@ -41,7 +41,8 @@
             id: 'move',
             position: { x: 0, y: 0 }, // set in resize()
             size: 60,
-            floating: true
+            floating: true,
+            followThumb: true // turn around without going back to where the thumb landed
         });
 
         const aimStick = device.createJoystick({
@@ -49,6 +50,7 @@
             position: { x: 0, y: 0 },
             size: 60,
             floating: true,
+            followThumb: true,
             axisX: StandardMapping.axes.RIGHT_STICK_X,
             axisY: StandardMapping.axes.RIGHT_STICK_Y
         });

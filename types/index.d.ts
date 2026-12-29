@@ -326,6 +326,8 @@ export interface JoystickOptions extends ControlOptions {
     floating?: boolean;
     /** Where a floating joystick reacts, in fractions of the canvas. By default the half of its side. */
     area?: Partial<JoystickArea>;
+    /** Get dragged along by a thumb that slides past it, false by default. */
+    followThumb?: boolean;
     /** Only show a floating joystick while a thumb holds it, false by default. */
     hideUntilTouched?: boolean;
 }
@@ -370,6 +372,7 @@ export interface JoystickControl extends Control {
     gateFactor: number;
     readonly floating: boolean;
     readonly hideUntilTouched: boolean;
+    followThumb: boolean;
     area: JoystickArea;
     readonly currentValue: Readonly<StickValue>;
 }
