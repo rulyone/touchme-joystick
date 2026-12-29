@@ -227,10 +227,11 @@ createDPad(options)                   // Create visual D-pad
   activeColor: 0xff5959,             // Only buttons and D-pads: color while pressed, a lighter shade of color by default
   knobColor: 0xffffff,               // Only joysticks: color of the knob, same as color by default
   opacity: 0.7,                      // From 0 (invisible) to 1 (solid)
+  visible: true,                     // false to hide it, players can't press it then
 }
 ```
 
-`position`, `size` and `opacity` can change at any time, eg: to let players choose how much they see of the controls:
+`position`, `size`, `opacity` and `visible` can change at any time, eg: to let players choose how much they see of the controls:
 
 ```javascript
 for (const control of device.controls.values()) {
@@ -352,6 +353,25 @@ const device = inputManager.createOnScreenDevice({
 ```
 
 > **Changed:** a thumb holding a joystick used to press buttons. If your game was built around that, use `stickPressesButtons: true`.
+
+### Hiding Controls
+Players with a gamepad or a keyboard don't need the touch controls. To hide them while they use those:
+```javascript
+const device = inputManager.createOnScreenDevice({
+  renderer: renderer,
+  autoHide: true  // false by default
+});
+```
+
+They come back when the player touches the screen, or when the gamepad disconnects. That first touch only brings them back, it doesn't press anything. If you assign the touch controls to a player, only the other devices of that player hide them.
+
+You can also hide them yourself, all of them or one at a time:
+```javascript
+device.visible = false;     // eg: while a menu is open
+openButton.visible = true;  // eg: when the player gets near a door
+```
+
+Hidden controls can't be pressed, and anything held is released when it hides.
 
 ### Vibrate On Press
 Touch buttons can't be felt, a short vibration tells players that they pressed one:

@@ -39,7 +39,7 @@
 
         const inputManager = new InputManager();
         const renderer = new Canvas2DRenderer(document.getElementById('controls'));
-        const device = inputManager.createOnScreenDevice({ renderer, vibrateOnPress: true });
+        const device = inputManager.createOnScreenDevice({ renderer, vibrateOnPress: true, autoHide: true });
 
         const dpad = device.createDPad({
             id: 'dpad',

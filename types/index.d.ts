@@ -236,6 +236,8 @@ export interface OnScreenDeviceOptions {
     stickPressesButtons?: boolean;
     /** Vibrate the phone when a button is pressed, or for how many milliseconds. False by default. */
     vibrateOnPress?: boolean | number;
+    /** Hide the controls while the player uses a gamepad or a keyboard, until they touch the screen. False by default. */
+    autoHide?: boolean;
 }
 
 export class OnScreenDevice extends InputDevice {
@@ -248,6 +250,10 @@ export class OnScreenDevice extends InputDevice {
     thumbRadius: number;
     stickPressesButtons: boolean;
     vibrateOnPress: boolean | number;
+    autoHide: boolean;
+    /** Whether the controls are on the screen. Players can't press hidden controls. */
+    get visible(): boolean;
+    set visible(visible: boolean);
 
     createButton(options: ButtonOptions): ButtonControl;
     createJoystick(options: JoystickOptions): JoystickControl;
@@ -305,6 +311,8 @@ export interface ControlOptions {
     color?: Color;
     /** From 0 (invisible) to 1 (solid). */
     opacity?: number;
+    /** False to create it hidden. */
+    visible?: boolean;
 }
 
 export interface ButtonOptions extends ControlOptions {
@@ -363,6 +371,9 @@ export interface Control {
     /** From 0 (invisible) to 1 (solid), undefined for the default of the renderer. */
     get opacity(): number | undefined;
     set opacity(opacity: number);
+    /** Players can't press a hidden control. It's also hidden while its device is. */
+    get visible(): boolean;
+    set visible(visible: boolean);
     /** Finger on the control, or null. */
     readonly touchId: number | 'mouse' | null;
     updateVisualState(visualMode?: VisualMode, playerIndex?: number): void;

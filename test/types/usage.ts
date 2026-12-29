@@ -11,7 +11,7 @@ declare const canvas: HTMLCanvasElement;
 const inputManager = new InputManager();
 const renderer = new Canvas2DRenderer(canvas);
 renderer.setSize(window.innerWidth, window.innerHeight);
-const device = inputManager.createOnScreenDevice({ renderer, thumbRadius: 20, stickGateFactor: 1.1, stickPressesButtons: true, vibrateOnPress: true });
+const device = inputManager.createOnScreenDevice({ renderer, thumbRadius: 20, stickGateFactor: 1.1, stickPressesButtons: true, vibrateOnPress: true, autoHide: true });
 device.vibrateOnPress = 30;
 
 const joystick = device.createJoystick({
@@ -28,6 +28,9 @@ button.color = '#00ff00';
 const dpad = device.createDPad({ id: 'dpad', position: { x: 100, y: 100 }, size: 60, activeColor: 0xffffff, diagonals: false, deadzone: 0.3 });
 dpad.diagonals = true;
 for (const control of device.controls.values()) control.opacity = 0.5;
+dpad.visible = !device.visible;
+device.visible = true;
+device.createButton({ id: 'open', position: { x: 0, y: 0 }, visible: false });
 
 const stick: { x: number; y: number } = inputManager.getStick('LEFT');
 const pressed: boolean = inputManager.isButtonPressed(StandardMapping.buttons.A) || inputManager.isButtonPressed('START');

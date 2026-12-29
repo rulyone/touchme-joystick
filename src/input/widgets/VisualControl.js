@@ -21,6 +21,7 @@ export class VisualControl extends EventEmitter {
         this._position = options.position;
         this._size = options.size ?? 1;
         this._opacity = options.opacity; // each renderer has its own default
+        this._visible = options.visible ?? true;
 
         this.visual = null;
         this.touchId = null;
@@ -53,6 +54,27 @@ export class VisualControl extends EventEmitter {
 
     get opacity() {
         return this._opacity;
+    }
+
+    // Players can't press hidden controls. Hiding the device hides all of its controls too
+    set visible(visible) {
+        this._visible = visible;
+        if (!visible) {
+            this.parentDevice?._releaseControl(this);
+        }
+        this._updateVisibility();
+    }
+
+    get visible() {
+        return this._visible;
+    }
+
+    _isAvailable() {
+        return this._visible && (this.parentDevice?.visible ?? true);
+    }
+
+    _updateVisibility() {
+        this._updateVisuals({ visible: this._isAvailable() });
     }
 
     // Everything the renderer draws for this control
