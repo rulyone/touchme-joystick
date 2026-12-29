@@ -40,6 +40,7 @@ export function createCanvas({ left = 0, top = 0 } = {}) {
     return Object.assign(new EventTarget(), {
         width: 400,
         height: 400,
+        style: {},
         getContext: () => context,
         getBoundingClientRect: () => ({ left, top, right: left + 400, bottom: top + 400, width: 400, height: 400 })
     });

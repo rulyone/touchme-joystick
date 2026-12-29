@@ -8,12 +8,24 @@ export class Canvas2DRenderer extends AbstractRenderer {
         this.ctx = canvas.getContext('2d');
         this.visuals = new Map();
         this._renderPending = false;
+        this.pixelRatio = 1; // canvas pixels per world unit, set by setSize()
+    }
+    
+    // Size of the canvas on the page. It gets enough pixels to look sharp on the screen, while
+    // positions and sizes of controls are in page pixels. Use it instead of canvas.width and height
+    setSize(width, height, pixelRatio = window.devicePixelRatio || 1) {
+        this.pixelRatio = pixelRatio;
+        this.canvas.width = Math.round(width * pixelRatio);
+        this.canvas.height = Math.round(height * pixelRatio);
+        this.canvas.style.width = `${width}px`;
+        this.canvas.style.height = `${height}px`;
+        this.render(); // resizing a canvas clears it
     }
     
     screenToWorld(screenX, screenY) {
         const rect = this.canvas.getBoundingClientRect();
-        const scaleX = this.canvas.width / rect.width;
-        const scaleY = this.canvas.height / rect.height;
+        const scaleX = this.canvas.width / rect.width / this.pixelRatio;
+        const scaleY = this.canvas.height / rect.height / this.pixelRatio;
 
         return {
             x: (screenX - rect.left) * scaleX,
@@ -73,6 +85,7 @@ export class Canvas2DRenderer extends AbstractRenderer {
         
         for (const visual of this.visuals.values()) {
             this.ctx.save();
+            this.ctx.scale(this.pixelRatio, this.pixelRatio);
             
             switch(visual.type) {
                 case 'button':

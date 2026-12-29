@@ -248,6 +248,22 @@ const joystick = device.createJoystick({
 ```
 Buttons inside the area go first, so they still work.
 
+### Sharp Controls on Phones
+A canvas looks blurry on high-resolution screens unless it has more pixels than its size on the page. `setSize()` takes care of that:
+```javascript
+const resize = () => {
+  renderer.setSize(window.innerWidth, window.innerHeight); // instead of canvas.width and canvas.height
+  joystick.position = { x: 90, y: window.innerHeight - 90 };
+};
+resize();
+window.addEventListener('resize', resize);
+```
+Positions, sizes and `thumbRadius` are then in page pixels, the same on every screen. Use the width and height you passed to place controls, `canvas.width` is bigger.
+
+An optional third parameter sets the pixel ratio, `window.devicePixelRatio` by default. With `CompositeCanvasRenderer` the canvas id goes first: `renderer.setSize('player1', width, height)`.
+
+For Three.js, use `setPixelRatio()` of your `WebGLRenderer`.
+
 ### Sliding Over Buttons
 A finger presses the buttons it slides over, unless it's holding a joystick. To let the thumb on the joystick press them too:
 ```javascript

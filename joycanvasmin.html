@@ -155,26 +155,28 @@
         
         // Size canvases
         const resize = () => {
-            // Player 1 canvas
-            canvas.width = window.innerWidth - 40;
-            canvas.height = thumbRadius * 10;
+            // Same size for both, setSize() makes them sharp on high-resolution screens
+            const width = window.innerWidth - 40;
+            const height = thumbRadius * 10;
 
-            const buttonsCenterX = canvas.width * 0.75;
-            const buttonsCenterY = canvas.height * 0.5;
+            // Player 1 canvas
+            renderer1.setSize(width, height);
+
+            const buttonsCenterX = width * 0.75;
+            const buttonsCenterY = height * 0.5;
 
             // Update P1 control positions
-            p1_joystick.position = { x: canvas.width * 0.2, y: canvas.height * 0.5 };
+            p1_joystick.position = { x: width * 0.2, y: height * 0.5 };
             p1_buttonA.position = { x: buttonsCenterX, y: buttonsCenterY + 2.2 * thumbRadius };
             p1_buttonB.position = { x: buttonsCenterX + 2.2 * thumbRadius, y: buttonsCenterY };
             p1_buttonX.position = { x: buttonsCenterX - 2.2 * thumbRadius, y: buttonsCenterY };
             p1_buttonY.position = { x: buttonsCenterX, y: buttonsCenterY - 2.2 * thumbRadius };
 
             // Player 2 canvas
-            canvas2.width = window.innerWidth - 40;
-            canvas2.height = 200;
+            renderer2.setSize(width, height);
 
-            const leftX = canvas2.width * 0.2;
-            const rightX = canvas2.width * 0.8;
+            const leftX = width * 0.2;
+            const rightX = width * 0.8;
 
             // Update P2 control positions
             p2_buttonA.position = { x: leftX + 30, y: 60 };
