@@ -125,6 +125,7 @@ on('buttondown', callback)            // {button, device, playerIndex}
 on('buttonup', callback)              // {button, duration, device, playerIndex}
 on('buttonpress', callback)           // Released before 500ms, {button, duration, device, playerIndex}
 on('buttonlongpress', callback)       // Held for 500ms, {button, duration, device, playerIndex}
+on('axischange', callback)            // When a stick value changes, {axis, value, device, playerIndex}
 on('gamepadconnected', callback)      // {device, gamepad, playerIndex}
 ```
 
@@ -145,6 +146,7 @@ createJoystick(options)              // Create visual joystick
   buttonIndex: 0,                    // Usage of StandardMapping values is encouraged for Physical Gamepad support
   label: 'A',                        // Button label
   color: 0xff0000,                   // Color (hex or string)
+  activeColor: 0xff5959,             // Color while pressed, a lighter shade of color by default
 }
 ```
 

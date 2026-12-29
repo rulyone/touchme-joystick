@@ -13,12 +13,12 @@ export class OnScreenDevice extends InputDevice {
         this.renderer = options.renderer;
         this.inputManager = options.inputManager;
 
-        this.thumbRadius = options.thumbRadius || 20;
+        this.thumbRadius = options.thumbRadius ?? 20;
         // If you want a perfectly rounded stick, use 1.0
         // If you want to emulate how PS4 stick behaves, use ~1.1
         // If you want to have a squared stick, use 1.414
         // Other values can give some weird behaviors, up to you how to manage this
-        this.stickGateFactor = options.stickGateFactor || 1.1;
+        this.stickGateFactor = options.stickGateFactor ?? 1.1;
         
         // Initialize standard gamepad layout
         this.axes = [0, 0, 0, 0];

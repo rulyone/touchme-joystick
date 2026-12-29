@@ -7,10 +7,10 @@ export class JoystickVisualControl extends VisualControl {
 
         //this._position = options.position;
 
-        this.axisX = options.axisX || 0;
-        this.axisY = options.axisY || 1;
-        this.deadzone = options.deadzone || 0.1;
-        this.gateFactor = options.gateFactor || 1.1;
+        this.axisX = options.axisX ?? 0;
+        this.axisY = options.axisY ?? 1;
+        this.deadzone = options.deadzone ?? 0.1;
+        this.gateFactor = options.gateFactor ?? 1.1;
 
         // Same as the stick axes: right and up are positive
         this.currentValue = { x: 0, y: 0 };
@@ -106,39 +106,10 @@ export class JoystickVisualControl extends VisualControl {
         this.touchId = touch.identifier;
         this._activeCanvasId = expectedCanvasId || worldPos.canvasId || null;
 
-        const { x: offsetX, y: offsetY } = this._getOffset(worldPos);
-
-        const distance = Math.sqrt(offsetX * offsetX + offsetY * offsetY);
-        const maxDist = this.size * 0.7;
-
-        if (distance <= this.size) {
-            // Normalize to -1 to 1 range
-            let x = offsetX / maxDist;
-            let y = offsetY / maxDist;
-            
-            const threshold = 0.45;
-            
-            if (Math.abs(x) <= threshold && Math.abs(y) <= threshold) {
-                this.currentValue.x = Math.max(-1, Math.min(1, x));
-                this.currentValue.y = Math.max(-1, Math.min(1, y));
-            } else {
-                const dist = Math.sqrt(x * x + y * y);
-                if (dist > 1) {
-                    x /= dist;
-                    y /= dist;
-                }
-                this.currentValue.x = x;
-                this.currentValue.y = y;
-            }
-
-            this._updateKnobPosition();
-
-            this.emit('change', {
-                axisX: this.axisX,
-                axisY: this.axisY,
-                x: this.currentValue.x,
-                y: this.currentValue.y
-            });
+        // Thumbs also reach the stick from outside of the ring, it stays centered until they move
+        const offset = this._getOffset(worldPos);
+        if (Math.hypot(offset.x, offset.y) <= this.size) {
+            this._setValueFromOffset(offset);
         }
 
         this.isActive = true;
@@ -154,8 +125,10 @@ export class JoystickVisualControl extends VisualControl {
             return;
         }
 
-        const { x: offsetX, y: offsetY } = this._getOffset(worldPos);
+        this._setValueFromOffset(this._getOffset(worldPos));
+    }
 
+    _setValueFromOffset({ x: offsetX, y: offsetY }) {
         const maxDist = this.size * 0.7;
         
         // Calculate angle and distance from center

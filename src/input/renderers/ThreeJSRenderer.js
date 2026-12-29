@@ -82,7 +82,7 @@ export class ThreeJSRenderer extends AbstractRenderer {
         return new THREE.MeshBasicMaterial({
             color: new THREE.Color(options.color),
             transparent: true,
-            opacity: options.opacity || (type === 'joystick-base' ? 0.5 : 0.7),
+            opacity: options.opacity ?? (type === 'joystick-base' ? 0.5 : 0.7),
             side: THREE.DoubleSide
         });
     }

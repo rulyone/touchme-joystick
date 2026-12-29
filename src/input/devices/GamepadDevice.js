@@ -20,13 +20,13 @@ export class GamepadDevice extends InputDevice {
             this.buttons.push(new Button(i));
         }
         
+        // Configuration
+        this.deadzone = options.deadzone ?? 0.1;
+        this.invertYAxis = options.invertYAxis !== undefined ? options.invertYAxis : true; // Default to true
+        this.axisThreshold = options.axisThreshold ?? 0.5; // For treating axes as buttons (triggers)
+        
         // Copy initial state
         this._updateFromGamepad();
-        
-        // Configuration
-        this.deadzone = options.deadzone || 0.1;
-        this.invertYAxis = options.invertYAxis !== undefined ? options.invertYAxis : true; // Default to true
-        this.axisThreshold = options.axisThreshold || 0.5; // For treating axes as buttons (triggers)
     }
     
     _updateFromGamepad() {
@@ -45,7 +45,7 @@ export class GamepadDevice extends InputDevice {
         for (let i = 0; i < gamepad.axes.length; i++) {
             let value = gamepad.axes[i];
             if (this.invertYAxis && (i === 1 || i === 3)) {
-                value = -value;
+                value = 0 - value; // -value would turn 0 into -0
             }
             this.axes[i] = Math.abs(value) < this.deadzone ? 0 : value;
         }
@@ -64,23 +64,8 @@ export class GamepadDevice extends InputDevice {
     update(deltaTime) {
         this._updateFromGamepad();
         
-        // Call parent update to handle button events
+        // Call parent update to handle button and axis events
         super.update(deltaTime);
-        
-        // Emit axis change events
-        for (let i = 0; i < this.axes.length; i++) {
-            const value = this.axes[i];
-            if (value !== 0 || this._lastAxes?.[i] !== 0) {
-                this.emit('axischange', {
-                    axis: i,
-                    value: value,
-                    device: this,
-                    timestamp: this.timestamp
-                });
-            }
-        }
-        
-        this._lastAxes = [...this.axes];
     }
     
     vibrate(duration = 200, weakMagnitude = 0.5, strongMagnitude = 1.0) {

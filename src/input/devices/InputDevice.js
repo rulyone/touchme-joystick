@@ -12,12 +12,28 @@ export class InputDevice extends EventEmitter {
         this.timestamp = 0;
 
         this.axes = [];
+        this._lastAxes = []; // as last reported by axischange
         this.buttons = [];
         this.mapping = 'standard';
     }
 
     update(deltaTime) {
         this._updateButtons();
+        this._updateAxes();
+    }
+
+    _updateAxes() {
+        this.axes.forEach((value, axis) => {
+            if (value === (this._lastAxes[axis] ?? 0)) return;
+
+            this._lastAxes[axis] = value;
+            this.emit('axischange', {
+                axis: axis,
+                value: value,
+                device: this,
+                timestamp: this.timestamp
+            });
+        });
     }
 
     _updateButtons() {
@@ -79,6 +95,7 @@ export class InputDevice extends EventEmitter {
         // Twice, a press that no frame had seen yet is reported first and released after
         this._updateButtons();
         this._updateButtons();
+        this._updateAxes();
 
         // Settle, in case a listener got us here in the middle of an update
         this.buttons.forEach(button => button.commit());

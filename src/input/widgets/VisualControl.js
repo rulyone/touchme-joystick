@@ -15,11 +15,11 @@ export class VisualControl extends EventEmitter {
         }
 
         this.id = options.id;
-        this.type = options.type || 'button';
+        this.type = options.type ?? 'button';
         this.renderer = options.renderer;
 
         this._position = options.position;
-        this._size = options.size || 1;
+        this._size = options.size ?? 1;
 
         this.visual = null;
         this.touchId = null;
