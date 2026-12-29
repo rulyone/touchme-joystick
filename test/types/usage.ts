@@ -29,6 +29,11 @@ const dpad = device.createDPad({ id: 'dpad', position: { x: 100, y: 100 }, size:
 dpad.diagonals = true;
 for (const control of device.controls.values()) control.opacity = 0.5;
 dpad.visible = !device.visible;
+device.on('layoutchange', ({ layout }) => localStorage.setItem('controls', JSON.stringify(layout)));
+device.setLayout(JSON.parse(localStorage.getItem('controls') ?? 'null'));
+device.setLayout({ dpad: { left: 100, bottom: 80, scale: 1.2 } });
+device.editing = !device.editing;
+const distance: number | undefined = device.getLayout().dpad.left;
 device.visible = true;
 device.createButton({ id: 'open', position: { x: 0, y: 0 }, visible: false });
 

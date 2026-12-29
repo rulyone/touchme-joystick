@@ -20,6 +20,11 @@ export class VisualControl extends EventEmitter {
 
         this._position = options.position;
         this._size = options.size ?? 1;
+        // Where the game wants the control, the player can have it somewhere else
+        this._ownPosition = this._position;
+        this._ownSize = this._size;
+        this._isArranged = false;
+        this._scale = 1;
         this._opacity = options.opacity; // each renderer has its own default
         this._visible = options.visible ?? true;
 
@@ -30,8 +35,10 @@ export class VisualControl extends EventEmitter {
     }
 
     set position(newPos) {
-        this._position = newPos;
-        this._updateVisuals({ position: newPos });
+        this._ownPosition = newPos;
+        if (!this._isArranged) {
+            this._moveTo(newPos);
+        }
     }
 
     get position() {
@@ -39,12 +46,35 @@ export class VisualControl extends EventEmitter {
     }
 
     set size(newSize) {
-        this._size = newSize;
-        this._updateVisuals({ size: newSize });
+        this._ownSize = newSize;
+        this._resizeTo(newSize * this._scale);
     }
 
     get size() {
         return this._size;
+    }
+
+    _moveTo(position) {
+        this._position = position;
+        this._updateVisuals({ position });
+    }
+
+    _resizeTo(size) {
+        this._size = size;
+        this._updateVisuals({ size });
+    }
+
+    // Put the control where the player wants it, or back to its own position if that's null
+    _arrange(position, scale) {
+        const { x, y } = position ?? this._ownPosition;
+        this._isArranged = position !== null;
+        if (x !== this._position.x || y !== this._position.y) {
+            this._moveTo({ ...this._ownPosition, x, y });
+        }
+        if (scale !== this._scale) {
+            this._scale = scale;
+            this._resizeTo(this._ownSize * scale);
+        }
     }
 
     set opacity(newOpacity) {
@@ -70,6 +100,8 @@ export class VisualControl extends EventEmitter {
     }
 
     _isAvailable() {
+        if (this.parentDevice?.editing) return true; // players also arrange the hidden ones
+
         return this._visible && (this.parentDevice?.visible ?? true);
     }
 
@@ -103,14 +135,23 @@ export class VisualControl extends EventEmitter {
     }
 
     containsPoint(screenX, screenY, touchRadiusX = 0, touchRadiusY = 0) {
-        if (!this.renderer) return false;
+        return this._isOver(screenX, screenY, Math.max(touchRadiusX, touchRadiusY));
+    }
+
+    _isOver(screenX, screenY, touchRadius = 0) {
+        return this._getDistance(screenX, screenY) <= this.size + touchRadius;
+    }
+
+    // From the center of the control, in world units. Infinity on another canvas
+    _getDistance(screenX, screenY) {
+        if (!this.renderer) return Infinity;
         const controlCanvasId = this.renderer.visualToCanvas?.get(this.visual?.id);
 
         let worldPos = null;
         if (controlCanvasId && typeof this.renderer.screenToWorldForCanvas === 'function') {
             worldPos = this.renderer.screenToWorldForCanvas(controlCanvasId, screenX, screenY);
             if (worldPos && worldPos.withinBounds === false) {
-                return false;
+                return Infinity;
             }
         }
 
@@ -118,21 +159,18 @@ export class VisualControl extends EventEmitter {
             worldPos = this.renderer.screenToWorld(screenX, screenY);
 
             if (controlCanvasId && worldPos.canvasId && worldPos.canvasId !== controlCanvasId) {
-                return false;
+                return Infinity;
             }
         }
 
         if (!worldPos) {
-            return false;
+            return Infinity;
         }
 
         const dx = worldPos.x - this.position.x;
         const dy = worldPos.y - this.position.y;
         
-        const distance = Math.sqrt(dx * dx + dy * dy);
-        const touchRadius = Math.max(touchRadiusX, touchRadiusY);
-        
-        return distance <= (this.size + touchRadius);
+        return Math.sqrt(dx * dx + dy * dy);
     }
 
     _getWorldPosition(screenX, screenY, canvasId) {

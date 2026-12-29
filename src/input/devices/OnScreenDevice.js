@@ -1,4 +1,5 @@
 import { InputDevice } from "./InputDevice.js";
+import { LayoutEditor } from "./LayoutEditor.js";
 import { JoystickVisualControl } from "../widgets/JoystickVisualControl.js";
 import { ButtonVisualControl } from "../widgets/ButtonVisualControl.js";
 import { DPadVisualControl } from "../widgets/DPadVisualControl.js";
@@ -30,6 +31,8 @@ export class OnScreenDevice extends InputDevice {
         this.autoHide = options.autoHide ?? false;
         this._visible = true; // what the game wants
         this._autoHidden = false;
+        this._editing = false;
+        this._layoutEditor = new LayoutEditor(this);
         
         // Initialize standard gamepad layout
         this.axes = [0, 0, 0, 0];
@@ -59,7 +62,37 @@ export class OnScreenDevice extends InputDevice {
 
     // Whether the controls are on the screen right now
     get visible() {
-        return this._visible && !this._autoHidden;
+        return this._editing || (this._visible && !this._autoHidden);
+    }
+
+    // While it's true the player drags the controls around, instead of pressing them
+    set editing(editing) {
+        if (editing === this._editing) return;
+
+        this.controls.forEach(control => this._releaseControl(control));
+        this._layoutEditor.stop();
+        this._editing = editing;
+        this._autoHidden = false;
+        this._updateVisibility();
+    }
+
+    get editing() {
+        return this._editing;
+    }
+
+    // What the player changed, an object that games can save as JSON
+    getLayout() {
+        return this._layoutEditor.getLayout();
+    }
+
+    // Null puts every control back where the game wants it
+    setLayout(layout) {
+        this._layoutEditor.setLayout(layout);
+    }
+
+    update(deltaTime) {
+        this._layoutEditor.refresh();
+        super.update(deltaTime);
     }
 
     _setAutoHidden(hidden) {
@@ -80,7 +113,7 @@ export class OnScreenDevice extends InputDevice {
 
     // The player used another device
     _onOtherDeviceUsed() {
-        if (!this.autoHide) return;
+        if (!this.autoHide || this._editing) return;
 
         const isInUse = [...this.activeTouches].some(([identifier, { controls }]) =>
             identifier !== 'mouse' || controls.length > 0);
@@ -214,6 +247,7 @@ export class OnScreenDevice extends InputDevice {
         control.inputManager = this.inputManager;
         control.parentDevice = this;
         control._createVisual();
+        this._layoutEditor.apply(control);
         if (!control._isAvailable()) {
             control._updateVisibility();
         }
@@ -256,6 +290,7 @@ export class OnScreenDevice extends InputDevice {
     removeControl(controlId) {
         const control = this.controls.get(controlId);
         if (control) {
+            this._layoutEditor.forget(control);
             control.dispose();
             this.controls.delete(controlId);
         }
@@ -298,6 +333,15 @@ export class OnScreenDevice extends InputDevice {
         event.preventDefault();
         this._endLostTouches(event);
 
+        if (this._editing) {
+            for (const touch of event.changedTouches) {
+                const startedOnControl = this._layoutEditor.start(touch);
+                this.activeTouches.set(touch.identifier, { controls: [], startedOnControl, isIgnored: true });
+            }
+            this._updateUITouch();
+            return;
+        }
+
         // A touch that brings the controls back doesn't press them, the player couldn't see them.
         // Clicks don't bring them back, players use the mouse along with the keyboard
         const bringsBack = this._autoHidden && event.changedTouches[0]?.identifier !== 'mouse';
@@ -322,19 +366,22 @@ export class OnScreenDevice extends InputDevice {
 
             // Floating joysticks cover a big area, so they only get touches nothing else wants
             if (touchedControls.length === 0) {
-                for (const control of available) {
-                    if (control.floating && control.touchId === null && control.containsPoint(screenX, screenY)) {
-                        control.handleTouchStart(touch, screenX, screenY);
-                        touchedControls.push(control);
-                        break;
-                    }
+                const candidates = available.filter(control =>
+                    control.floating && control.touchId === null && control.containsPoint(screenX, screenY));
+                // Players can arrange several on the same side
+                if (candidates.some(control => control._isArranged)) {
+                    candidates.sort((a, b) => a._getDistance(screenX, screenY) - b._getDistance(screenX, screenY));
+                }
+                if (candidates.length > 0) {
+                    candidates[0].handleTouchStart(touch, screenX, screenY);
+                    touchedControls.push(candidates[0]);
                 }
             }
 
             this.activeTouches.set(touch.identifier, {
                 controls: touchedControls,
                 startedOnControl: touchedControls.length > 0,
-                bringsBack
+                isIgnored: bringsBack // until it lifts
             });
         }
         this._updateUITouch();
@@ -360,8 +407,13 @@ export class OnScreenDevice extends InputDevice {
             const screenX = touch.clientX;
             const screenY = touch.clientY;
 
+            if (this._editing) {
+                this._layoutEditor.move(touch);
+                continue;
+            }
+
             const touchData = this.activeTouches.get(touch.identifier);
-            if (!touchData || touchData.bringsBack) continue;
+            if (!touchData || touchData.isIgnored) continue;
 
             // A second finger can land on a held joystick or D-pad, but only the one that grabbed it holds it
             const holdsStick = touchData.controls.some(control =>
@@ -413,6 +465,7 @@ export class OnScreenDevice extends InputDevice {
             control.handleTouchEnd(touch);
         });
 
+        this._layoutEditor.end(touch.identifier);
         this.activeTouches.delete(touch.identifier);
     }
 

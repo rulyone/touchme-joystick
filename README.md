@@ -12,7 +12,7 @@ Here's a Demo using ThreeJS using 2 cameras, a Perspective camera to show the wo
 
 You can view the source code of the Demo at [joythreejs3Dper.html](joythreejs3Dper.html)
 
-You also have other Demos in [joyfloating.html](joyfloating.html) (floating joysticks to move and aim), [joydpad.html](joydpad.html) (D-pad to move on a grid, with controls you can fade), joycanvasmin.html (supports multiplayer), joythreejsmin.html (only using an Ortographic camera) and joythreejs3Dmin.html (if you are only interested in the pieces that creates a touch joystick)
+You also have other Demos in [joyfloating.html](joyfloating.html) (floating joysticks to move and aim), [joydpad.html](joydpad.html) (D-pad to move on a grid, with controls you can fade and arrange), joycanvasmin.html (supports multiplayer), joythreejsmin.html (only using an Ortographic camera) and joythreejs3Dmin.html (if you are only interested in the pieces that creates a touch joystick)
 
 <img src="demo_custom_layout.png?raw=true" width="20%" alt="Custom layout demo">
 
@@ -353,6 +353,26 @@ const device = inputManager.createOnScreenDevice({
 ```
 
 > **Changed:** a thumb holding a joystick used to press buttons. If your game was built around that, use `stickPressesButtons: true`.
+
+### Arranging Controls
+Hands and phones have different sizes, and some players are left-handed. To let them put the controls where they want:
+```javascript
+// Use what the player chose last time
+device.setLayout(JSON.parse(localStorage.getItem('controls')));
+
+// Save it every time they change something
+device.on('layoutchange', ({ layout }) => {
+  localStorage.setItem('controls', JSON.stringify(layout));
+});
+
+device.editing = true;   // eg: from the settings of your game
+device.editing = false;  // when the player is done
+device.setLayout(null);  // to put everything back
+```
+
+While `editing` is true players drag the controls instead of pressing them, and a second finger anywhere on the canvas makes the one they hold smaller or bigger. Hidden controls are shown too.
+
+The layout has the distance of each control to the closest edges of the canvas, so it still works after the screen rotates. Your game can keep setting `position` and `size`: the player's position wins, and their size is relative to yours.
 
 ### Hiding Controls
 Players with a gamepad or a keyboard don't need the touch controls. To hide them while they use those:
