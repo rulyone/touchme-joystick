@@ -16,7 +16,7 @@ export class ThreeJSRenderer extends AbstractRenderer {
     
     // Point of the Z=0 plane under a screen position, or null if there is none
     screenToWorld(screenX, screenY) {
-        const rect = this.renderer.domElement.getBoundingClientRect();
+        const rect = this._getContentRect(this.renderer.domElement);
         
         // Convert to normalized device coordinates (-1 to +1)
         this._pointer.set(

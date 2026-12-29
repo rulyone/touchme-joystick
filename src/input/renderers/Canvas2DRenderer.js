@@ -23,7 +23,7 @@ export class Canvas2DRenderer extends AbstractRenderer {
     }
     
     screenToWorld(screenX, screenY) {
-        const rect = this.canvas.getBoundingClientRect();
+        const rect = this._getContentRect(this.canvas);
         const scaleX = this.canvas.width / rect.width / this.pixelRatio;
         const scaleY = this.canvas.height / rect.height / this.pixelRatio;
 

@@ -15,6 +15,23 @@ export class AbstractRenderer {
         throw new Error('getCanvas must be implemented by subclass');
     }
     
+    // Where the content of a canvas is on the page, {left, top, width, height}. Unlike
+    // getBoundingClientRect() it leaves out the CSS border, nothing is drawn there
+    _getContentRect(canvas) {
+        const rect = canvas.getBoundingClientRect();
+        if (!canvas.offsetWidth || !canvas.offsetHeight) return rect;
+        
+        // The rect includes CSS transforms, the other sizes don't
+        const zoomX = rect.width / canvas.offsetWidth;
+        const zoomY = rect.height / canvas.offsetHeight;
+        return {
+            left: rect.left + canvas.clientLeft * zoomX,
+            top: rect.top + canvas.clientTop * zoomY,
+            width: canvas.clientWidth * zoomX,
+            height: canvas.clientHeight * zoomY
+        };
+    }
+    
     // Canvas a visual is drawn on, for renderers with more than one
     getCanvasForVisual(visual) {
         return this.getCanvas();

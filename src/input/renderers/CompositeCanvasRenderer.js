@@ -54,17 +54,18 @@ export class CompositeCanvasRenderer extends AbstractRenderer {
             if (screenX >= rect.left && screenX <= rect.right &&
                 screenY >= rect.top && screenY <= rect.bottom) {
                 
-                const scaleX = data.canvas.width / rect.width / data.pixelRatio;
-                const scaleY = data.canvas.height / rect.height / data.pixelRatio;
-                
-                return {
-                    x: (screenX - rect.left) * scaleX,
-                    y: (screenY - rect.top) * scaleY,
-                    canvasId: id  // ADD THIS - return which canvas was hit
-                };
+                return { ...this._toCanvasPosition(data, screenX, screenY), canvasId: id };
             }
         }
         return { x: screenX, y: screenY, canvasId: null };
+    }
+
+    _toCanvasPosition({ canvas, pixelRatio }, screenX, screenY) {
+        const rect = this._getContentRect(canvas);
+        return {
+            x: (screenX - rect.left) * canvas.width / rect.width / pixelRatio,
+            y: (screenY - rect.top) * canvas.height / rect.height / pixelRatio
+        };
     }
 
     screenToWorldForCanvas(canvasId, screenX, screenY) {
@@ -74,12 +75,8 @@ export class CompositeCanvasRenderer extends AbstractRenderer {
         }
 
         const rect = data.canvas.getBoundingClientRect();
-        const scaleX = data.canvas.width / rect.width / data.pixelRatio;
-        const scaleY = data.canvas.height / rect.height / data.pixelRatio;
-
         return {
-            x: (screenX - rect.left) * scaleX,
-            y: (screenY - rect.top) * scaleY,
+            ...this._toCanvasPosition(data, screenX, screenY),
             canvasId,
             withinBounds:
                 screenX >= rect.left && screenX <= rect.right &&
