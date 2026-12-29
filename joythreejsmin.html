@@ -59,6 +59,7 @@
         camera.position.z = 100;
         
         const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setPixelRatio(window.devicePixelRatio); // sharp on high-resolution screens
         renderer.setSize(window.innerWidth - 40, 200);
         container.appendChild(renderer.domElement);
         
