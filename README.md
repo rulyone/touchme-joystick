@@ -171,7 +171,13 @@ const renderer = new Canvas2DRenderer(canvas);
 // Three.js
 import { ThreeJSRenderer } from './touchme-joystick/src/input/renderers/ThreeJSRenderer.js';
 const renderer = new ThreeJSRenderer(scene, camera, webglRenderer);
+
+// Three.js with solid 3D buttons (the scene needs lights)
+import { ThreeJSRenderer3D } from './touchme-joystick/src/input/renderers/ThreeJSRenderer3D.js';
+const renderer = new ThreeJSRenderer3D(scene, camera, webglRenderer);
 ```
+
+The Three.js renderers place controls on the Z=0 plane and work with orthographic and perspective cameras.
 
 ## Advanced
 

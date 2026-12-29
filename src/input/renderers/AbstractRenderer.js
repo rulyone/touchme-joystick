@@ -1,7 +1,7 @@
 export class AbstractRenderer {
     constructor() {}
     
-    // Convert screen coordinates to world coordinates
+    // Convert screen coordinates to world coordinates {x, y}, or null if there is no such point
     screenToWorld(screenX, screenY) {
         throw new Error('screenToWorld must be implemented by subclass');
     }
