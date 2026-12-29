@@ -76,6 +76,8 @@ export interface DeviceEvents {
     axischange: DeviceAxisEvent;
     connected: { device: InputDevice };
     disconnected: { device: InputDevice };
+    /** Only of on-screen devices: the player moved or resized a control. */
+    layoutchange: { device: OnScreenDevice; layout: ControlLayout };
 }
 
 /** First player that has the device, or null. */
@@ -260,6 +262,14 @@ export class OnScreenDevice extends InputDevice {
     /** Presses the DPAD_UP, DPAD_DOWN, DPAD_LEFT and DPAD_RIGHT buttons. */
     createDPad(options: DPadOptions): DPadControl;
     removeControl(controlId: string): void;
+
+    /** While it's true the player drags the controls around, instead of pressing them. */
+    get editing(): boolean;
+    set editing(editing: boolean);
+    /** What the player changed. It can be saved as JSON. */
+    getLayout(): ControlLayout;
+    /** Null puts every control back where the game wants it. */
+    setLayout(layout: ControlLayout | null): void;
     setThumbRadius(radius: number): void;
 }
 
@@ -344,6 +354,18 @@ export interface JoystickOptions extends ControlOptions {
     /** Only show a floating joystick while a thumb holds it, false by default. */
     hideUntilTouched?: boolean;
 }
+
+/** Distances to the closest edges of the canvas, and the size relative to the one that the game set. */
+export interface ControlPlace {
+    left?: number;
+    right?: number;
+    top?: number;
+    bottom?: number;
+    scale?: number;
+}
+
+/** The place of every control that the player changed, by the id of the control. */
+export type ControlLayout = Record<string, ControlPlace>;
 
 export interface DPadOptions extends ControlOptions {
     /** Color of the pressed directions, a lighter shade of color by default. */

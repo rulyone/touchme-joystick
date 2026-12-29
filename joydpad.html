@@ -16,15 +16,20 @@
             font-family: Arial, sans-serif;
             font-size: 13px;
             color: #333;
+            pointer-events: none; /* controls can be under it */
         }
+        #info input, #info button { pointer-events: auto; }
         #opacity { vertical-align: middle; }
+        body.editing #game { opacity: 0.3; }
     </style>
 </head>
 <body>
     <div id="info">
         Collect the coins with the D-pad, the arrows or a gamepad. Hold A to go faster.<br>
         Coins: <span id="coins">0</span>
-        <label>Controls: <input id="opacity" type="range" min="0.1" max="1" step="0.05" value="0.7"></label>
+        <label>Controls: <input id="opacity" type="range" min="0.1" max="1" step="0.05" value="0.7"></label><br>
+        <button id="arrange">Arrange controls</button>
+        <button id="reset" hidden>Reset</button>
     </div>
     <canvas id="game"></canvas>
     <canvas id="controls"></canvas>
@@ -75,8 +80,26 @@
         };
         opacity.addEventListener('input', updateOpacity);
 
+        // Players can put the controls where they want: one finger moves them, two change their size
+        const save = () => localStorage.setItem('joydpad-controls', JSON.stringify(device.getLayout()));
+        device.setLayout(JSON.parse(localStorage.getItem('joydpad-controls')));
+        device.on('layoutchange', save);
+
+        const arrange = document.getElementById('arrange');
+        const reset = document.getElementById('reset');
+        arrange.addEventListener('click', () => {
+            device.editing = !device.editing;
+            document.body.classList.toggle('editing', device.editing);
+            arrange.textContent = device.editing ? 'Done' : 'Arrange controls';
+            reset.hidden = !device.editing;
+        });
+        reset.addEventListener('click', () => {
+            device.setLayout(null);
+            save();
+        });
+
         const DIRECTIONS = { DPAD_UP: [0, -1], DPAD_DOWN: [0, 1], DPAD_LEFT: [-1, 0], DPAD_RIGHT: [1, 0] };
-        const grid = { columns: 0, rows: 0, left: 0, top: 60 };
+        const grid = { columns: 0, rows: 0, left: 0, top: 85 };
         const player = { column: 2, row: 2 };
         const coin = { column: 6, row: 5 };
         let coins = 0;
