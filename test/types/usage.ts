@@ -24,6 +24,7 @@ const button = device.createButton({
     label: 'A', labelColor: '#000000', color: 0xff0000, activeColor: 0xff5959
 });
 button.color = '#00ff00';
+for (const control of device.controls.values()) control.opacity = 0.5;
 
 const stick: { x: number; y: number } = inputManager.getStick('LEFT');
 const pressed: boolean = inputManager.isButtonPressed(StandardMapping.buttons.A) || inputManager.isButtonPressed('START');

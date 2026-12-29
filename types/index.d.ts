@@ -346,7 +346,9 @@ export interface Control {
     readonly id: string;
     position: Position;
     size: number;
-    readonly opacity: number | undefined;
+    /** From 0 (invisible) to 1 (solid), undefined for the default of the renderer. */
+    get opacity(): number | undefined;
+    set opacity(opacity: number);
     /** Finger on the control, or null. */
     readonly touchId: number | 'mouse' | null;
     updateVisualState(visualMode?: VisualMode, playerIndex?: number): void;

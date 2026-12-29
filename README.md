@@ -229,6 +229,14 @@ createJoystick(options)              // Create visual joystick
 }
 ```
 
+`position`, `size` and `opacity` can change at any time, eg: to let players choose how much they see of the controls:
+
+```javascript
+for (const control of device.controls.values()) {
+  control.opacity = 0.4;
+}
+```
+
 > **Changed:** joysticks used to ignore `color` and were always grey. Without a `color` they still are.
 
 ## Standard Mapping

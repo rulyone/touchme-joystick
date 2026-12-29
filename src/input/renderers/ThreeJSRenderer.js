@@ -138,6 +138,11 @@ export class ThreeJSRenderer extends AbstractRenderer {
             visual.material.color.set(properties.color);
         }
         
+        if (properties.opacity !== undefined) {
+            this._updateOpacity(visual.material, properties.opacity);
+            this._updateOpacity(visual.userData.label?.material, properties.opacity);
+        }
+        
         const geometry = this._createGeometry(visual.userData.visualType, properties);
         if (geometry) {
             visual.geometry.dispose();
@@ -162,6 +167,16 @@ export class ThreeJSRenderer extends AbstractRenderer {
                 properties.position.y,
                 properties.position.z ?? visual.position.z
             );
+        }
+    }
+    
+    _updateOpacity(material, opacity) {
+        if (!material) return;
+        
+        material.opacity = opacity;
+        if (!material.transparent) {
+            material.transparent = true;
+            material.needsUpdate = true;
         }
     }
     
