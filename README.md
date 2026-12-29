@@ -107,7 +107,7 @@ inputManager.createKeyboardDevice({
 
 Keys are [`KeyboardEvent.code`](https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code) values. They are positions on the keyboard, so WASD is in the same place on every layout. Text fields and browser shortcuts keep working.
 
-Two players can share a keyboard with one device each. A player has one device, so assigning a keyboard replaces the player's touch controls:
+Two players can share a keyboard with one device each:
 
 ```javascript
 const keyboard1 = inputManager.createKeyboardDevice({ keys: { KeyA: 'LEFT_STICK_LEFT', KeyD: 'LEFT_STICK_RIGHT', Space: 'A' } });
@@ -129,10 +129,25 @@ inputManager.on('gamepadconnected', (e) => {
   console.log(`Gamepad connected to Player ${e.playerIndex + 1}`);
 });
 
-// Check player-specific input
+// Check player-specific input, on any of their devices
 if (inputManager.isButtonPressedForPlayer(StandardMapping.buttons.A, 0)) player1.jump();
 if (inputManager.isButtonPressedForPlayer(StandardMapping.buttons.A, 1)) player2.jump();
 ```
+
+A player can have several devices and use any of them:
+
+```javascript
+inputManager.assignDeviceToPlayer(touchDevice.id, 0);
+inputManager.assignDeviceToPlayer(keyboard.id, 0);
+
+// Gamepads go to the next player without devices. To give them all to player 1 instead:
+inputManager.on('gamepadconnected', (e) => {
+  inputManager.unassignDevice(e.device.id);
+  inputManager.assignDeviceToPlayer(e.device.id, 0);
+});
+```
+
+> **Changed:** `assignDeviceToPlayer()` used to replace the device the player had, now it adds one more. To replace it, call `unassignPlayer(playerIndex)` first.
 
 ## API
 
@@ -148,7 +163,10 @@ Sticks read right and up as `+1`, left and down as `-1`, on every device and ren
 // Devices
 createOnScreenDevice(options)         // Create touch controls
 createKeyboardDevice(options)         // Use the keyboard, options: { keys }
-assignDeviceToPlayer(deviceId, playerIndex)  // Assign device to player
+assignDeviceToPlayer(deviceId, playerIndex)  // Give the player one more device
+unassignDevice(deviceId)              // Take the device from its player, it stays connected
+unassignPlayer(playerIndex)           // Take every device from the player
+getPlayerDevices(playerIndex)         // Devices of the player
 removeDevice(deviceId)                // Remove device, its controls and its player assignment
 dispose()                             // Remove every device and listener, eg: when leaving the game screen
 
