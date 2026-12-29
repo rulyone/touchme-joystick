@@ -1,35 +1,10 @@
 import { EventEmitter } from "./EventEmitter.js";
 import { OnScreenDevice } from "../devices/OnScreenDevice.js";
 import { GamepadDevice } from "../devices/GamepadDevice.js";
+import { KeyboardDevice, DefaultKeys } from "../devices/KeyboardDevice.js";
+import { StandardMapping } from "./StandardMapping.js";
 
-// Standard Gamepad button mapping
-export const StandardMapping = {
-    buttons: {
-        A: 0,
-        B: 1,
-        X: 2,
-        Y: 3,
-        LB: 4,
-        RB: 5,
-        LT: 6,
-        RT: 7,
-        SELECT: 8,
-        START: 9,
-        LS: 10,
-        RS: 11,
-        DPAD_UP: 12,
-        DPAD_DOWN: 13,
-        DPAD_LEFT: 14,
-        DPAD_RIGHT: 15,
-        HOME: 16
-    },
-    axes: {
-        LEFT_STICK_X: 0,
-        LEFT_STICK_Y: 1,
-        RIGHT_STICK_X: 2,
-        RIGHT_STICK_Y: 3
-    }
-};
+export { StandardMapping, DefaultKeys };
 
 // Main Input Manager
 export class InputManager extends EventEmitter {
@@ -43,6 +18,7 @@ export class InputManager extends EventEmitter {
 
         // Check for native gamepad support
         this.supportsGamepad = 'getGamepads' in navigator;
+        this._lookedForGamepads = false;
 
         if (this.supportsGamepad) {
             this._setupGamepadListeners();
@@ -87,23 +63,49 @@ export class InputManager extends EventEmitter {
         return this.addDevice(device);
     }
 
+    createKeyboardDevice(options) {
+        return this.addDevice(new KeyboardDevice(options));
+    }
+
     _setupGamepadListeners() {
-        window.addEventListener('gamepadconnected', (e) => {
+        this._onGamepadConnected = (e) => {
             console.log('Physical gamepad connected:', e.gamepad);
             this._handleGamepadConnected(e.gamepad);
-        });
+        };
 
-        window.addEventListener('gamepaddisconnected', (e) => {
+        this._onGamepadDisconnected = (e) => {
             console.log('Physical gamepad disconnected:', e.gamepad);
             this._handleGamepadDisconnected(e.gamepad);
-        });
+        };
+
+        window.addEventListener('gamepadconnected', this._onGamepadConnected);
+        window.addEventListener('gamepaddisconnected', this._onGamepadDisconnected);
+    }
+
+    // Gamepads that connected before this manager existed don't send an event anymore.
+    // Done on the first update, when the game has its listeners and players set up
+    _findConnectedGamepads() {
+        let gamepads = [];
+        try {
+            gamepads = Array.from(navigator.getGamepads());
+        } catch (error) {
+            // Not allowed on this page (eg: an iframe without the gamepad permission)
+        }
+
+        for (const gamepad of gamepads) {
+            if (gamepad) this._handleGamepadConnected(gamepad);
+        }
     }
 
     _handleGamepadConnected(gamepad) {
         // Check if we already have this gamepad by looking for its device ID
         const gamepadId = 'gamepad-' + gamepad.index;
-        if (this.devices.has(gamepadId)) {
+        const existing = this.devices.get(gamepadId);
+        if (existing?.connected) {
             return;
+        }
+        if (existing) {
+            this.removeDevice(gamepadId); // it vanished without a disconnection event
         }
 
         // Create new GamepadDevice device
@@ -141,15 +143,7 @@ export class InputManager extends EventEmitter {
         const gamepadId = 'gamepad-' + gamepad.index;
         const device = this.devices.get(gamepadId);
         if (device) {
-            // Find and remove from player assignments
-            let playerIndex = null;
-            for (const [index, playerDevice] of this.playerDevices.entries()) {
-                if (playerDevice === device) {
-                    playerIndex = index;
-                    this.playerDevices.delete(index);
-                    break;
-                }
-            }
+            const playerIndex = this._getPlayerIndex(device);
 
             this.removeDevice(device.id);
             
@@ -169,19 +163,19 @@ export class InputManager extends EventEmitter {
         const events = ['buttondown', 'buttonup', 'buttonpress', 'buttonlongpress', 'axischange'];
         events.forEach(eventName => {
             device.on(eventName, (data) => {
-                // Find which player this device belongs to
-                let playerIndex = null;
-                for (const [index, playerDevice] of this.playerDevices.entries()) {
-                    if (playerDevice === device) {
-                        playerIndex = index;
-                        break;
-                    }
-                }
-                this.emit(eventName, { ...data, device, playerIndex });
+                this.emit(eventName, { ...data, device, playerIndex: this._getPlayerIndex(device) });
             });
         });
 
         return device;
+    }
+
+    // First player this device belongs to, or null
+    _getPlayerIndex(device) {
+        for (const [index, playerDevice] of this.playerDevices) {
+            if (playerDevice === device) return index;
+        }
+        return null;
     }
 
     update() {
@@ -189,20 +183,10 @@ export class InputManager extends EventEmitter {
         const deltaTime = now - this.lastUpdateTime;
         this.lastUpdateTime = now;
 
-        // TODO: see if this is really necessary
-        // // Poll for new gamepads (for browsers that don't fire events reliably)
-        // if (this.supportsGamepad) {
-        //     const gamepads = navigator.getGamepads();
-        //     for (let i = 0; i < gamepads.length; i++) {
-        //         const gamepad = gamepads[i];
-        //         if (gamepad) {
-        //             const gamepadId = 'gamepad-' + i;
-        //             if (!this.devices.has(gamepadId)) {
-        //                 this._handleGamepadConnected(gamepad);
-        //             }
-        //         }
-        //     }
-        // }
+        if (this.supportsGamepad && !this._lookedForGamepads) {
+            this._lookedForGamepads = true;
+            this._findConnectedGamepads();
+        }
 
         // Update all devices
         for (const device of this.devices.values()) {
@@ -210,7 +194,7 @@ export class InputManager extends EventEmitter {
                 device.update(deltaTime);
                 
                 // Update visual controls for OnScreenDevices
-                if (device.constructor.name === 'OnScreenDevice' && device.controls) {
+                if (device instanceof OnScreenDevice) {
 
                     for (const control of device.controls.values()) {
                         control.updateVisualState();
@@ -409,6 +393,10 @@ export class InputManager extends EventEmitter {
         return this.getDevices().filter(device => device instanceof GamepadDevice);
     }
 
+    getKeyboards() {
+        return this.getDevices().filter(device => device instanceof KeyboardDevice);
+    }
+
     getOnScreenDevices() {
         return this.getDevices().filter(device => device instanceof OnScreenDevice);
     }
@@ -416,9 +404,32 @@ export class InputManager extends EventEmitter {
     removeDevice(deviceId) {
         const device = this.devices.get(deviceId);
         if (device) {
-            device.disconnect();
+            // First, so the buttonup of anything still held reaches the game with its player
+            device.dispose();
+
+            for (const [playerIndex, playerDevice] of [...this.playerDevices]) {
+                if (playerDevice === device) {
+                    this.unassignPlayer(playerIndex);
+                }
+            }
+
             this.devices.delete(deviceId);
         }
+    }
+
+    // Remove every device and listener. The manager can't be used afterwards
+    dispose() {
+        for (const deviceId of [...this.devices.keys()]) {
+            this.removeDevice(deviceId);
+        }
+
+        if (this.supportsGamepad) {
+            window.removeEventListener('gamepadconnected', this._onGamepadConnected);
+            window.removeEventListener('gamepaddisconnected', this._onGamepadDisconnected);
+        }
+        this._lookedForGamepads = true;
+
+        this.removeAllListeners();
     }
 
     // Vibrate the active device (if supported)

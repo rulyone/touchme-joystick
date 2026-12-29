@@ -1,5 +1,8 @@
 import { EventEmitter } from '../core/EventEmitter.js';
 
+// Presses held at least this long are long presses
+const LONG_PRESS_MS = 500;
+
 // Base InputDevice class
 export class InputDevice extends EventEmitter {
     constructor(id) {
@@ -9,55 +12,65 @@ export class InputDevice extends EventEmitter {
         this.timestamp = 0;
 
         this.axes = [];
+        this._lastAxes = []; // as last reported by axischange
         this.buttons = [];
         this.mapping = 'standard';
     }
 
     update(deltaTime) {
+        this._updateButtons();
+        this._updateAxes();
+    }
+
+    _updateAxes() {
+        this.axes.forEach((value, axis) => {
+            if (value === (this._lastAxes[axis] ?? 0)) return;
+
+            this._lastAxes[axis] = value;
+            this.emit('axischange', {
+                axis: axis,
+                value: value,
+                device: this,
+                timestamp: this.timestamp
+            });
+        });
+    }
+
+    _updateButtons() {
         this.timestamp = performance.now();
 
-        this.buttons.forEach((button, index) => {
+        // Commit every button first, so listeners see a consistent frame
+        this.buttons.forEach(button => button.commit());
 
-            if (button.pressed && !button.prevPressed) {
-                this.emit('buttondown', {
-                    button: index,
-                    device: this,
-                    timestamp: this.timestamp
-                });
+        this.buttons.forEach((button, index) => {
+            const emit = (eventName, extra) => this.emit(eventName, {
+                button: index,
+                device: this,
+                timestamp: this.timestamp,
+                ...extra
+            });
+
+            if (button.justPressed) {
+                emit('buttondown');
             }
 
-            if (!button.pressed && button.prevPressed) {
-                const duration = button.getPressedDuration();
-                this.emit('buttonup', {
-                    button: index,
-                    device: this,
-                    timestamp: this.timestamp,
-                    duration: duration
-                });
+            const duration = button.justReleased
+                ? button.lastPressDuration
+                : button.getPressedDuration();
 
-                if (duration < 500) {
-                    this.emit('buttonpress', {
-                        button: index,
-                        device: this,
-                        timestamp: this.timestamp,
-                        duration: duration
-                    });
+            if (duration >= LONG_PRESS_MS && !button.longPressEmitted) {
+                button.longPressEmitted = true;
+                emit('buttonlongpress', { duration });
+            }
+
+            if (button.justReleased) {
+                emit('buttonup', { duration });
+
+                // Every press ends up as either a buttonpress or a buttonlongpress
+                if (!button.longPressEmitted) {
+                    emit('buttonpress', { duration });
                 }
             }
-
-            if (button.pressed && button.getPressedDuration() > 500 && !button.longPressEmitted) {
-                button.longPressEmitted = true;
-                this.emit('buttonlongpress', {
-                    button: index,
-                    device: this,
-                    timestamp: this.timestamp,
-                    duration: button.getPressedDuration()
-                });
-            }
-
-            // Update previous state for next frame
-            button.prevPressed = button.pressed;
-            button.prevTouched = button.touched;
         });
     }
 
@@ -67,8 +80,30 @@ export class InputDevice extends EventEmitter {
     }
 
     disconnect() {
+        if (!this.connected) return;
+
+        this._releaseAll();
         this.connected = false;
         this.emit('disconnected', { device: this });
+    }
+
+    // Let go of every button and axis, so a game never waits for a buttonup that can't come
+    _releaseAll() {
+        this.axes.fill(0);
+        this.buttons.forEach(button => button.update(false, false));
+
+        // Twice, a press that no frame had seen yet is reported first and released after
+        this._updateButtons();
+        this._updateButtons();
+        this._updateAxes();
+
+        // Settle, in case a listener got us here in the middle of an update
+        this.buttons.forEach(button => button.commit());
+    }
+
+    // Release everything the device holds. Subclasses with more to clean up should override this
+    dispose() {
+        this.disconnect();
     }
 
     getState() {

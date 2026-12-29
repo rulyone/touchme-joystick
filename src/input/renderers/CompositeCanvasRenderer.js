@@ -4,6 +4,7 @@ import { AbstractRenderer } from "./AbstractRenderer.js";
 export class CompositeCanvasRenderer extends AbstractRenderer {
     constructor() {
         super();
+        this.yDown = true;
         this.canvases = new Map(); // canvas id -> {canvas, ctx, bounds}
         this.visuals = new Map();
         this.visualToCanvas = new Map(); // visual.id -> canvas id
@@ -75,6 +76,10 @@ export class CompositeCanvasRenderer extends AbstractRenderer {
             return this.canvases.get(this.activeCanvasId).canvas;
         }
         return this.canvases.values().next().value?.canvas;
+    }
+
+    getCanvasForVisual(visual) {
+        return this.canvases.get(this.visualToCanvas.get(visual?.id))?.canvas ?? this.getCanvas();
     }
 
     getAllCanvases() {
@@ -164,19 +169,19 @@ export class CompositeCanvasRenderer extends AbstractRenderer {
         switch(visual.type) {
             case 'button':
                 ctx.fillStyle = this._toColorString(visual.color);
-                ctx.globalAlpha = visual.opacity || 0.7;
+                ctx.globalAlpha = visual.opacity ?? 0.7;
                 ctx.beginPath();
                 ctx.arc(
                     visual.position.x,
                     visual.position.y,
-                    visual.size * (visual.scale || 1),
+                    visual.size * (visual.scale ?? 1),
                     0,
                     Math.PI * 2
                 );
                 ctx.fill();
                 
                 if (visual.label) {
-                    ctx.fillStyle = this._toColorString(visual.labelColor || '#ffffff');
+                    ctx.fillStyle = this._toColorString(visual.labelColor ?? '#ffffff');
                     ctx.font = `bold ${visual.size * 1}px Arial`;
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'middle';
@@ -187,7 +192,7 @@ export class CompositeCanvasRenderer extends AbstractRenderer {
             case 'joystick-base':
                 ctx.strokeStyle = this._toColorString(visual.color);
                 ctx.lineWidth = visual.outerRadius - visual.innerRadius;
-                ctx.globalAlpha = visual.opacity || 0.5;
+                ctx.globalAlpha = visual.opacity ?? 0.5;
                 ctx.beginPath();
                 ctx.arc(
                     visual.position.x,
@@ -201,7 +206,7 @@ export class CompositeCanvasRenderer extends AbstractRenderer {
                 
             case 'joystick-knob':
                 ctx.fillStyle = this._toColorString(visual.color);
-                ctx.globalAlpha = visual.opacity || 0.7;
+                ctx.globalAlpha = visual.opacity ?? 0.7;
                 ctx.beginPath();
                 ctx.arc(
                     visual.position.x,

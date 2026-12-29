@@ -1,0 +1,11 @@
+{
+  "name": "touchme-joystick",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "three": "0.179.1"
+  }
+}

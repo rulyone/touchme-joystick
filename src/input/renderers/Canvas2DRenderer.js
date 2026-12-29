@@ -3,6 +3,7 @@ import { AbstractRenderer } from "./AbstractRenderer.js";
 export class Canvas2DRenderer extends AbstractRenderer {
     constructor(canvas) {
         super();
+        this.yDown = true;
         this.canvas = canvas;
         this.ctx = canvas.getContext('2d');
         this.visuals = new Map();
@@ -76,12 +77,12 @@ export class Canvas2DRenderer extends AbstractRenderer {
             switch(visual.type) {
                 case 'button':
                     this.ctx.fillStyle = this._toColorString(visual.color);
-                    this.ctx.globalAlpha = visual.opacity || 0.7;
+                    this.ctx.globalAlpha = visual.opacity ?? 0.7;
                     this.ctx.beginPath();
                     this.ctx.arc(
                         visual.position.x,
                         visual.position.y,
-                        visual.size * (visual.scale || 1),
+                        visual.size * (visual.scale ?? 1),
                         0,
                         Math.PI * 2
                     );
@@ -89,7 +90,7 @@ export class Canvas2DRenderer extends AbstractRenderer {
                     
                     // Draw label
                     if (visual.label) {
-                        this.ctx.fillStyle = this._toColorString(visual.labelColor || '#ffffff');
+                        this.ctx.fillStyle = this._toColorString(visual.labelColor ?? '#ffffff');
                         this.ctx.font = `bold ${visual.size * 1}px Arial`;
                         this.ctx.textAlign = 'center';
                         this.ctx.textBaseline = 'middle';
@@ -100,7 +101,7 @@ export class Canvas2DRenderer extends AbstractRenderer {
                 case 'joystick-base':
                     this.ctx.strokeStyle = this._toColorString(visual.color);
                     this.ctx.lineWidth = visual.outerRadius - visual.innerRadius;
-                    this.ctx.globalAlpha = visual.opacity || 0.5;
+                    this.ctx.globalAlpha = visual.opacity ?? 0.5;
                     this.ctx.beginPath();
                     this.ctx.arc(
                         visual.position.x,
@@ -114,7 +115,7 @@ export class Canvas2DRenderer extends AbstractRenderer {
                     
                 case 'joystick-knob':
                     this.ctx.fillStyle = this._toColorString(visual.color);
-                    this.ctx.globalAlpha = visual.opacity || 0.7;
+                    this.ctx.globalAlpha = visual.opacity ?? 0.7;
                     this.ctx.beginPath();
                     this.ctx.arc(
                         visual.position.x,

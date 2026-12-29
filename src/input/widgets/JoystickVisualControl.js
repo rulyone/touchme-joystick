@@ -5,13 +5,25 @@ export class JoystickVisualControl extends VisualControl {
     constructor(options) {
         super({ ...options, type: 'joystick' });
 
-        //this._position = options.position;
+        this.axisX = options.axisX ?? 0;
+        this.axisY = options.axisY ?? 1;
+        this.deadzone = options.deadzone ?? 0.1;
+        this.gateFactor = options.gateFactor ?? 1.1;
 
-        this.axisX = options.axisX || 0;
-        this.axisY = options.axisY || 1;
-        this.deadzone = options.deadzone || 0.1;
-        this.gateFactor = options.gateFactor || 1.1;
+        // A floating joystick rests at its position, but comes to any finger that lands in its area.
+        // The area is in fractions of the canvas, by default the half on the side of the stick
+        this.floating = options.floating ?? false;
+        const isRightStick = this.axisX === 2;
+        this.area = {
+            left: isRightStick ? 0.5 : 0,
+            right: isRightStick ? 1 : 0.5,
+            top: 0,
+            bottom: 1,
+            ...options.area
+        };
+        this._heldCenter = null; // where a floating joystick is while it's held
 
+        // Same as the stick axes: right and up are positive
         this.currentValue = { x: 0, y: 0 };
 
         this.baseVisual = null;
@@ -23,24 +35,8 @@ export class JoystickVisualControl extends VisualControl {
     set position(newPos) {
         this._position = newPos;
         
-        // Update base visual
-        if (this.baseVisual && this.renderer) {
-            this.renderer.updateVisual(this.baseVisual, {
-                position: newPos
-            });
-        }
-        
-        // Update knob visual to current position
-        if (this.knobVisual && this.renderer) {
-            const maxDist = this.size * 0.7;
-            this.renderer.updateVisual(this.knobVisual, {
-                position: {
-                    x: newPos.x + this.currentValue.x * maxDist,
-                    y: newPos.y + this.currentValue.y * maxDist,
-                    z: (newPos.z || 0) + 0.01
-                }
-            });
-        }
+        this._updateBasePosition();
+        this._updateKnobPosition();
     }
 
 
@@ -96,7 +92,28 @@ export class JoystickVisualControl extends VisualControl {
         }
     }
 
+    // Where the stick is right now, its position unless it's floating under a finger
+    get _center() {
+        return this._heldCenter ?? this._position;
+    }
+
+    containsPoint(screenX, screenY, touchRadiusX, touchRadiusY) {
+        if (!this.floating) {
+            return super.containsPoint(screenX, screenY, touchRadiusX, touchRadiusY);
+        }
+
+        const canvas = this.renderer.getCanvasForVisual?.(this.baseVisual) ?? this.renderer.getCanvas();
+        const rect = canvas.getBoundingClientRect();
+        const x = (screenX - rect.left) / rect.width;
+        const y = (screenY - rect.top) / rect.height;
+        return x >= this.area.left && x <= this.area.right
+            && y >= this.area.top && y <= this.area.bottom;
+    }
+
     handleTouchStart(touch, screenX, screenY) {
+        // The stick belongs to the finger that grabbed it until that finger lifts
+        if (this.touchId !== null) return;
+
         const expectedCanvasId = this.renderer?.visualToCanvas?.get(this.baseVisual?.id);
         const worldPos = this._getWorldPosition(screenX, screenY, expectedCanvasId);
 
@@ -111,76 +128,19 @@ export class JoystickVisualControl extends VisualControl {
         this.touchId = touch.identifier;
         this._activeCanvasId = expectedCanvasId || worldPos.canvasId || null;
 
-        const offsetX = worldPos.x - this.position.x;
-        const offsetY = worldPos.y - this.position.y;
+        if (this.floating) {
+            this._heldCenter = { ...this._position, x: worldPos.x, y: worldPos.y };
+            this._updateBasePosition();
+        }
 
-        const distance = Math.sqrt(offsetX * offsetX + offsetY * offsetY);
-        const maxDist = this.size * 0.7;
-
-        if (distance <= this.size) {
-            // Normalize to -1 to 1 range
-            let x = offsetX / maxDist;
-            let y = offsetY / maxDist;
-            
-            const threshold = 0.45;
-            
-            if (Math.abs(x) <= threshold && Math.abs(y) <= threshold) {
-                this.currentValue.x = Math.max(-1, Math.min(1, x));
-                this.currentValue.y = Math.max(-1, Math.min(1, y));
-            } else {
-                const dist = Math.sqrt(x * x + y * y);
-                if (dist > 1) {
-                    x /= dist;
-                    y /= dist;
-                }
-                this.currentValue.x = x;
-                this.currentValue.y = y;
-            }
-
-            this._updateKnobPosition();
-
-            this.emit('change', {
-                axisX: this.axisX,
-                axisY: this.axisY,
-                x: this.currentValue.x,
-                y: this.currentValue.y
-            });
+        // Thumbs also reach the stick from outside of the ring, it stays centered until they move
+        const offset = this._getOffset(worldPos);
+        if (Math.hypot(offset.x, offset.y) <= this.size) {
+            this._setValueFromOffset(offset);
         }
 
         this.isActive = true;
     }
-
-    // handleTouchMove(touch, screenX, screenY) {
-    //     if (this.touchId !== touch.identifier) return;
-
-    //     const worldPos = this.renderer.screenToWorld(screenX, screenY);
-    //     const offsetX = worldPos.x - this.position.x;
-    //     const offsetY = worldPos.y - this.position.y;
-
-    //     const distance = Math.sqrt(offsetX * offsetX + offsetY * offsetY);
-    //     const maxDist = this.size * 0.7;
-
-    //     if (distance > maxDist) {
-    //         const angle = Math.atan2(offsetY, offsetX);
-    //         this.currentValue.x = Math.cos(angle);
-    //         this.currentValue.y = Math.sin(angle);
-    //     } else {
-    //         this.currentValue.x = offsetX / maxDist;
-    //         this.currentValue.y = offsetY / maxDist;
-    //     }
-
-    //     if (Math.abs(this.currentValue.x) < this.deadzone) this.currentValue.x = 0;
-    //     if (Math.abs(this.currentValue.y) < this.deadzone) this.currentValue.y = 0;
-
-    //     this._updateKnobPosition();
-
-    //     this.emit('change', {
-    //         axisX: this.axisX,
-    //         axisY: this.axisY,
-    //         x: this.currentValue.x,
-    //         y: this.currentValue.y
-    //     });
-    // }
 
     handleTouchMove(touch, screenX, screenY) {
         if (this.touchId !== touch.identifier) return;
@@ -192,9 +152,10 @@ export class JoystickVisualControl extends VisualControl {
             return;
         }
 
-        const offsetX = worldPos.x - this.position.x;
-        const offsetY = worldPos.y - this.position.y;
+        this._setValueFromOffset(this._getOffset(worldPos));
+    }
 
+    _setValueFromOffset({ x: offsetX, y: offsetY }) {
         const maxDist = this.size * 0.7;
         
         // Calculate angle and distance from center
@@ -244,6 +205,10 @@ export class JoystickVisualControl extends VisualControl {
             this.currentValue = { x: 0, y: 0 };
             this._activeCanvasId = null;
 
+            if (this._heldCenter) {
+                this._heldCenter = null;
+                this._updateBasePosition();
+            }
             this._updateKnobPosition();
 
             this.emit('change', {
@@ -255,14 +220,23 @@ export class JoystickVisualControl extends VisualControl {
         }
     }
 
+    _updateBasePosition() {
+        if (this.baseVisual && this.renderer) {
+            this.renderer.updateVisual(this.baseVisual, {
+                position: this._center
+            });
+        }
+    }
+
     _updateKnobPosition() {
         if (this.knobVisual && this.renderer && this.renderer.updateVisual) {
             const maxDist = this.size * 0.7;
+            const up = this.renderer.yDown ? -1 : 1;
             this.renderer.updateVisual(this.knobVisual, {
                 position: {
-                    x: this.position.x + this.currentValue.x * maxDist,
-                    y: this.position.y + this.currentValue.y * maxDist,
-                    z: (this.position.z || 0) + 0.01
+                    x: this._center.x + this.currentValue.x * maxDist,
+                    y: this._center.y + this.currentValue.y * maxDist * up,
+                    z: (this._center.z || 0) + 0.01
                 }
             });
         }
@@ -280,7 +254,7 @@ export class JoystickVisualControl extends VisualControl {
                     const stick = this.axisX === 0 ? 'LEFT' : 'RIGHT';
                     const stickValue = this.inputManager.getStick(stick);
                     x = stickValue.x;
-                    y = -stickValue.y;
+                    y = stickValue.y;
                 }
                 break;
                 
@@ -290,7 +264,7 @@ export class JoystickVisualControl extends VisualControl {
                     const stick = this.axisX === 0 ? 'LEFT' : 'RIGHT';
                     const stickValue = this.inputManager.getStickForPlayer(stick, playerIndex);
                     x = stickValue.x;
-                    y = -stickValue.y;
+                    y = stickValue.y;
                 }
                 break;
                 
@@ -307,6 +281,16 @@ export class JoystickVisualControl extends VisualControl {
         this.currentValue.x = x;
         this.currentValue.y = y;
         this._updateKnobPosition();
+    }
+
+    // Offset from the center of the stick, with up as positive
+    _getOffset(worldPos) {
+        return {
+            x: worldPos.x - this._center.x,
+            y: this.renderer.yDown
+                ? this._center.y - worldPos.y
+                : worldPos.y - this._center.y
+        };
     }
 
     _getWorldPosition(screenX, screenY, canvasId) {

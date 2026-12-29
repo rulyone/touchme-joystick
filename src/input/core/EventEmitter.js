@@ -29,8 +29,8 @@ export class EventEmitter {
         }
         
         const onceWrapper = (data) => {
-            callback(data);
             this.off(event, onceWrapper);
+            callback(data);
         };
         
         onceWrapper.originalCallback = callback; // For removal
