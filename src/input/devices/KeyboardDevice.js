@@ -70,9 +70,7 @@ export class KeyboardDevice extends InputDevice {
         if (!Number.isInteger(button) || button < 0) {
             throw new Error(`Key "${code}" is mapped to "${name}", which is not a button or a stick direction`);
         }
-        while (this.buttons.length <= button) {
-            this.buttons.push(new Button(this.buttons.length));
-        }
+        this._getButton(button);
         return { button };
     }
 

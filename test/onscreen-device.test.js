@@ -77,6 +77,27 @@ describe('several fingers on one control', () => {
     });
 });
 
+describe('buttons beyond the standard gamepad', () => {
+    for (const index of [17, 40]) {
+        it(`work with index ${index}`, () => {
+            const { manager, device, events, touch } = createTouchSetup();
+            const at = { x: 100, y: 300 };
+            device.createButton({ id: 'extra', position: at, size: 30, buttonIndex: index });
+            assert.equal(manager.isButtonPressed(index), false);
+
+            touch('touchstart', 1, at);
+            manager.update();
+            assert.equal(manager.isButtonJustPressed(index), true);
+            assert.equal(manager.isButtonPressedForPlayer(index, 0), true);
+            touch('touchend', 1, at);
+            manager.update();
+            assert.equal(manager.isButtonPressed(index), false);
+            assert.deepEqual(events.map(({ type, button }) => [type, button]),
+                [['buttondown', index], ['buttonup', index], ['buttonpress', index]]);
+        });
+    }
+});
+
 describe('sliding a finger over a button', () => {
     const NOWHERE = { x: 100, y: 300 };
     const slide = (options, from) => {

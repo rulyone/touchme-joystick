@@ -26,10 +26,25 @@ You also have other Demos in [joyfloating.html](joyfloating.html) (floating joys
 
 ## Installation
 
+```
+npm install touchme-joystick
+```
+
+```javascript
+import { InputManager, StandardMapping, Canvas2DRenderer } from 'touchme-joystick';
+import { ThreeJSRenderer } from 'touchme-joystick/three'; // only if you use Three.js, 0.140 or newer
+```
+
+It includes TypeScript types.
+
+Without npm, copy this folder into your project and import the files:
+
 ```javascript
 import { InputManager, StandardMapping } from './touchme-joystick/src/input/core/InputManager.js';
 import { Canvas2DRenderer } from './touchme-joystick/src/input/renderers/Canvas2DRenderer.js';
 ```
+
+The examples below import the files. With npm, import the same names from `touchme-joystick`, or from `touchme-joystick/three` for the Three.js renderers.
 
 ## Quick Start
 
@@ -107,7 +122,7 @@ inputManager.createKeyboardDevice({
 
 Keys are [`KeyboardEvent.code`](https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code) values. They are positions on the keyboard, so WASD is in the same place on every layout. Text fields and browser shortcuts keep working.
 
-Two players can share a keyboard with one device each. A player has one device, so assigning a keyboard replaces the player's touch controls:
+Two players can share a keyboard with one device each:
 
 ```javascript
 const keyboard1 = inputManager.createKeyboardDevice({ keys: { KeyA: 'LEFT_STICK_LEFT', KeyD: 'LEFT_STICK_RIGHT', Space: 'A' } });
@@ -129,10 +144,25 @@ inputManager.on('gamepadconnected', (e) => {
   console.log(`Gamepad connected to Player ${e.playerIndex + 1}`);
 });
 
-// Check player-specific input
+// Check player-specific input, on any of their devices
 if (inputManager.isButtonPressedForPlayer(StandardMapping.buttons.A, 0)) player1.jump();
 if (inputManager.isButtonPressedForPlayer(StandardMapping.buttons.A, 1)) player2.jump();
 ```
+
+A player can have several devices and use any of them:
+
+```javascript
+inputManager.assignDeviceToPlayer(touchDevice.id, 0);
+inputManager.assignDeviceToPlayer(keyboard.id, 0);
+
+// Gamepads go to the next player without devices. To give them all to player 1 instead:
+inputManager.on('gamepadconnected', (e) => {
+  inputManager.unassignDevice(e.device.id);
+  inputManager.assignDeviceToPlayer(e.device.id, 0);
+});
+```
+
+> **Changed:** `assignDeviceToPlayer()` used to replace the device the player had, now it adds one more. To replace it, call `unassignPlayer(playerIndex)` first.
 
 ## API
 
@@ -148,12 +178,15 @@ Sticks read right and up as `+1`, left and down as `-1`, on every device and ren
 // Devices
 createOnScreenDevice(options)         // Create touch controls
 createKeyboardDevice(options)         // Use the keyboard, options: { keys }
-assignDeviceToPlayer(deviceId, playerIndex)  // Assign device to player
+assignDeviceToPlayer(deviceId, playerIndex)  // Give the player one more device
+unassignDevice(deviceId)              // Take the device from its player, it stays connected
+unassignPlayer(playerIndex)           // Take every device from the player
+getPlayerDevices(playerIndex)         // Devices of the player
 removeDevice(deviceId)                // Remove device, its controls and its player assignment
 dispose()                             // Remove every device and listener, eg: when leaving the game screen
 
 // Input queries (any device)
-isButtonPressed(button)               // button: 0-16 or 'A', 'B', 'X', 'Y', etc.
+isButtonPressed(button)               // button: any index or 'A', 'B', 'X', 'Y', etc.
 isButtonJustPressed(button)           // True on first frame pressed
 isButtonJustReleased(button)          // True on first frame released
 getStick(stick)                       // stick: 'LEFT' or 'RIGHT', returns {x, y}
@@ -207,7 +240,8 @@ StandardMapping.buttons = {
   SELECT: 8, START: 9,
   LS: 10, RS: 11,
   DPAD_UP: 12, DPAD_DOWN: 13,
-  DPAD_LEFT: 14, DPAD_RIGHT: 15
+  DPAD_LEFT: 14, DPAD_RIGHT: 15,
+  HOME: 16
 };
 
 StandardMapping.axes = {
@@ -222,6 +256,12 @@ StandardMapping.axes = {
 // Canvas2D
 import { Canvas2DRenderer } from './touchme-joystick/src/input/renderers/Canvas2DRenderer.js';
 const renderer = new Canvas2DRenderer(canvas);
+
+// Canvas2D with several canvases, eg: one per player. Canvases can be added at any time
+import { CompositeCanvasRenderer } from './touchme-joystick/src/input/renderers/CompositeCanvasRenderer.js';
+const renderer = new CompositeCanvasRenderer();
+renderer.addCanvas('player1', canvas1);
+renderer.setActiveCanvas('player1'); // new controls go to this canvas
 
 // Three.js
 import { ThreeJSRenderer } from './touchme-joystick/src/input/renderers/ThreeJSRenderer.js';

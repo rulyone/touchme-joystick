@@ -33,19 +33,13 @@ export class OnScreenDevice extends InputDevice {
         this.activeTouches = new Map();
         this._pressedControls = new Map(); // button index -> controls holding it
         this._uiTouchActive = false;
+        this._canvases = new Set(); // every canvas with listeners
 
         this._setupEventListeners();
     }
 
     setThumbRadius(radius) {
         this.thumbRadius = radius;
-    }
-
-    _normalizeRadius(touch) {        
-        return {
-            x: this.thumbRadius,
-            y: this.thumbRadius
-        };
     }
 
     _setupEventListeners() {
@@ -56,6 +50,7 @@ export class OnScreenDevice extends InputDevice {
             canvases.forEach(canvas => {
                 this._addCanvasListeners(canvas);
             });
+            this._stopWaitingForCanvases = this.renderer.onCanvasAdded?.(canvas => this._addCanvasListeners(canvas));
         } else if (this.renderer.getCanvas) {
             // Single canvas renderer
             const canvas = this.renderer.getCanvas();
@@ -82,6 +77,8 @@ export class OnScreenDevice extends InputDevice {
                 mouseUp: this._handleMouseUp.bind(this)
             };
         }
+
+        this._canvases.add(canvas);
 
         // Touch events
         canvas.addEventListener('touchstart', this._boundHandlers.touchStart, { passive: false });
@@ -163,7 +160,7 @@ export class OnScreenDevice extends InputDevice {
                     this._pressedControls.set(data.buttonIndex, new Set());
                 }
                 this._pressedControls.get(data.buttonIndex).add(control);
-                this.buttons[data.buttonIndex].update(true, true);
+                this._getButton(data.buttonIndex).update(true, true);
             }
         });
 
@@ -174,7 +171,7 @@ export class OnScreenDevice extends InputDevice {
 
                 // Another control with the same button may still be held
                 if (!holding?.size) {
-                    this.buttons[data.buttonIndex].update(false, false);
+                    this._getButton(data.buttonIndex).update(false, false);
                 }
             }
         });
@@ -225,13 +222,10 @@ export class OnScreenDevice extends InputDevice {
             const screenX = touch.clientX;
             const screenY = touch.clientY;
 
-            // Normalize radius
-            const normalizedRadius = this._normalizeRadius(touch);
-
             const touchedControls = [];
 
             for (const control of this.controls.values()) {
-                if (!control.floating && control.containsPoint(screenX, screenY, normalizedRadius.x, normalizedRadius.y)) {
+                if (!control.floating && control.containsPoint(screenX, screenY, this.thumbRadius, this.thumbRadius)) {
                     control.handleTouchStart(touch, screenX, screenY);
                     touchedControls.push(control);
                 }
@@ -250,11 +244,7 @@ export class OnScreenDevice extends InputDevice {
 
             this.activeTouches.set(touch.identifier, {
                 controls: touchedControls,
-                startedOnControl: touchedControls.length > 0,
-                lastX: screenX,
-                lastY: screenY,
-                radiusX: normalizedRadius.x,
-                radiusY: normalizedRadius.y
+                startedOnControl: touchedControls.length > 0
             });
         }
         this._updateUITouch();
@@ -283,8 +273,6 @@ export class OnScreenDevice extends InputDevice {
             const touchData = this.activeTouches.get(touch.identifier);
             if (!touchData) continue;
 
-            const normalizedRadius = this._normalizeRadius(touch);
-
             // A second finger can land on a held joystick, but only the one that grabbed it holds it
             const holdsStick = touchData.controls.some(control =>
                 control.type === 'joystick' && control.touchId === touch.identifier);
@@ -293,7 +281,7 @@ export class OnScreenDevice extends InputDevice {
             // Check all controls for touch overlap
             for (const control of this.controls.values()) {
                 const isCurrentlyTouched = touchData.controls.includes(control);
-                const isNowTouched = control.containsPoint(screenX, screenY, normalizedRadius.x, normalizedRadius.y);
+                const isNowTouched = control.containsPoint(screenX, screenY, this.thumbRadius, this.thumbRadius);
 
                 if (control.type === 'button') {
                     if (!isCurrentlyTouched && isNowTouched) {
@@ -315,9 +303,6 @@ export class OnScreenDevice extends InputDevice {
                     control.handleTouchMove(touch, screenX, screenY);
                 }
             }
-
-            touchData.lastX = screenX;
-            touchData.lastY = screenY;
         }
     }
 
@@ -366,15 +351,9 @@ export class OnScreenDevice extends InputDevice {
         this._updateUITouch();
 
         // Remove event listeners from all canvases
-        if (this.renderer.getAllCanvases) {
-            const canvases = this.renderer.getAllCanvases();
-            canvases.forEach(canvas => {
-                this._removeCanvasListeners(canvas);
-            });
-        } else if (this.renderer.getCanvas) {
-            const canvas = this.renderer.getCanvas();
-            this._removeCanvasListeners(canvas);
-        }
+        this._stopWaitingForCanvases?.();
+        this._canvases.forEach(canvas => this._removeCanvasListeners(canvas));
+        this._canvases.clear();
 
         // Only attached during a mouse drag
         if (this._boundHandlers) {
@@ -386,8 +365,6 @@ export class OnScreenDevice extends InputDevice {
     }
 
     _removeCanvasListeners(canvas) {
-        if (!canvas || !this._boundHandlers) return;
-
         canvas.removeEventListener('touchstart', this._boundHandlers.touchStart);
         canvas.removeEventListener('touchmove', this._boundHandlers.touchMove);
         canvas.removeEventListener('touchend', this._boundHandlers.touchEnd);

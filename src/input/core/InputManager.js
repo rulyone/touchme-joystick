@@ -12,7 +12,7 @@ export class InputManager extends EventEmitter {
         super();
         this.devices = new Map();
 
-        this.playerDevices = new Map();
+        this.playerDevices = new Map(); // player index -> its devices, the last one assigned goes last
 
         this.lastUpdateTime = performance.now();
 
@@ -25,30 +25,55 @@ export class InputManager extends EventEmitter {
         }
     }
 
-    // Assign a device to a player
+    // Give a player one more device. They can use any of the ones they have
     assignDeviceToPlayer(deviceId, playerIndex) {
         const device = this.devices.get(deviceId);
         if (device) {
-            this.playerDevices.set(playerIndex, device);
+            const others = this.getPlayerDevices(playerIndex).filter(other => other !== device);
+            this.playerDevices.set(playerIndex, [...others, device]);
             this.emit('playerdeviceassigned', { device, playerIndex });
         }
     }
 
-    unassignPlayer(playerIndex) {
-        if (this.playerDevices.has(playerIndex)) {
-            const device = this.playerDevices.get(playerIndex);
-            this.playerDevices.delete(playerIndex);
-            this.emit('playerdeviceunassigned', { device, playerIndex });
+    // Take a device from the players that have it. It stays connected
+    unassignDevice(deviceId) {
+        const device = this.devices.get(deviceId);
+        for (const [playerIndex, devices] of [...this.playerDevices]) {
+            if (devices.includes(device)) {
+                this._unassign(device, playerIndex);
+            }
         }
     }
 
-    hasPlayerDevice(playerIndex) {
-        return this.playerDevices.has(playerIndex) && this.playerDevices.get(playerIndex)?.connected;
+    // Take every device from a player
+    unassignPlayer(playerIndex) {
+        for (const device of this.getPlayerDevices(playerIndex)) {
+            this._unassign(device, playerIndex);
+        }
     }
 
-    // Get device for specific player
+    _unassign(device, playerIndex) {
+        const others = this.getPlayerDevices(playerIndex).filter(other => other !== device);
+        if (others.length > 0) {
+            this.playerDevices.set(playerIndex, others);
+        } else {
+            this.playerDevices.delete(playerIndex);
+        }
+        this.emit('playerdeviceunassigned', { device, playerIndex });
+    }
+
+    hasPlayerDevice(playerIndex) {
+        return this.getPlayerDevices(playerIndex).some(device => device.connected);
+    }
+
+    // Get the last device assigned to a player
     getPlayerDevice(playerIndex) {
-        return this.playerDevices.get(playerIndex);
+        return this.getPlayerDevices(playerIndex).at(-1);
+    }
+
+    // Get every device of a player
+    getPlayerDevices(playerIndex) {
+        return [...(this.playerDevices.get(playerIndex) ?? [])];
     }
 
     createOnScreenDevice(options) {
@@ -113,11 +138,11 @@ export class InputManager extends EventEmitter {
         this.addDevice(gamepadDevice);
 
         // Auto-assign to next available player slot
-        let assigned = false;
+        let playerIndex = null;
         for (let i = 0; i < 4; i++) { // Support up to 4 players
             if (!this.playerDevices.has(i)) {
                 this.assignDeviceToPlayer(gamepadDevice.id, i);
-                assigned = true;
+                playerIndex = i;
                 console.log(`Assigned gamepad to Player ${i + 1}`);
                 
                 // Vibrate to confirm assignment
@@ -130,10 +155,10 @@ export class InputManager extends EventEmitter {
         this.emit('gamepadconnected', { 
             device: gamepadDevice, 
             gamepad: gamepad,
-            playerIndex: assigned ? Array.from(this.playerDevices.keys()).pop() : null
+            playerIndex: playerIndex
         });
 
-        if (!assigned) {
+        if (playerIndex === null) {
             console.warn('No available player slots for gamepad');
         }
 
@@ -172,8 +197,8 @@ export class InputManager extends EventEmitter {
 
     // First player this device belongs to, or null
     _getPlayerIndex(device) {
-        for (const [index, playerDevice] of this.playerDevices) {
-            if (playerDevice === device) return index;
+        for (const [index, devices] of this.playerDevices) {
+            if (devices.includes(device)) return index;
         }
         return null;
     }
@@ -204,172 +229,89 @@ export class InputManager extends EventEmitter {
         }
     }
 
-    // Helper methods
-    isButtonPressed(button) {
+    // This button on each of the devices that are connected and have it
+    _findButtons(devices, button) {
         const buttonIndex = typeof button === 'string' ? StandardMapping.buttons[button] : button;
-    
-        // Check all connected devices
-        for (const device of this.devices.values()) {
-            if (device.connected && device.buttons[buttonIndex]?.pressed) {
-                return true;
-            }
-        }
-        return false;
+        return devices
+            .filter(device => device.connected && device.buttons[buttonIndex])
+            .map(device => device.buttons[buttonIndex]);
     }
 
-    // Check button for specific player
-    isButtonPressedForPlayer(button, playerIndex) {
-        const device = this.playerDevices.get(playerIndex);
-        if (!device?.connected) return false;
-        
-        const buttonIndex = typeof button === 'string' ? StandardMapping.buttons[button] : button;
-        return device.buttons[buttonIndex]?.pressed || false;
+    // Longest press on any of the devices
+    _findPressDuration(devices, button) {
+        return Math.max(0, ...this._findButtons(devices, button).map(btn => btn.getPressedDuration()));
+    }
+
+    // Value furthest from 0 on any of the devices
+    _findAxis(devices, axis) {
+        const axisIndex = typeof axis === 'string' ? StandardMapping.axes[axis] : axis;
+        return devices
+            .filter(device => device.connected)
+            .map(device => device.axes[axisIndex] || 0)
+            .reduce((max, value) => Math.abs(value) > Math.abs(max) ? value : max, 0);
+    }
+
+    // Stick that is tilted the most on any of the devices
+    _findStick(devices, stick) {
+        const [xAxis, yAxis] = stick === 'LEFT' ? [0, 1] : [2, 3];
+        return devices
+            .filter(device => device.connected)
+            .map(device => ({ x: device.axes[xAxis] || 0, y: device.axes[yAxis] || 0 }))
+            .reduce((max, value) => Math.hypot(value.x, value.y) > Math.hypot(max.x, max.y) ? value : max, { x: 0, y: 0 });
+    }
+
+    // Any connected device
+    isButtonPressed(button) {
+        return this._findButtons(this.getDevices(), button).some(btn => btn.pressed);
     }
 
     isButtonJustPressed(button) {
-        const buttonIndex = typeof button === 'string' ? StandardMapping.buttons[button] : button;
-        
-        // Check all connected devices
-        for (const device of this.devices.values()) {
-            if (device.connected) {
-                const btn = device.buttons[buttonIndex];
-                if (btn && btn.pressed && !btn.prevPressed) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    // Player-specific just pressed
-    isButtonJustPressedForPlayer(button, playerIndex) {
-        const device = this.playerDevices.get(playerIndex);
-        if (!device?.connected) return false;
-        
-        const buttonIndex = typeof button === 'string' ? StandardMapping.buttons[button] : button;
-        const btn = device.buttons[buttonIndex];
-        return btn ? btn.pressed && !btn.prevPressed : false;
+        return this._findButtons(this.getDevices(), button).some(btn => btn.justPressed);
     }
 
     isButtonJustReleased(button) {
-        const buttonIndex = typeof button === 'string' ? StandardMapping.buttons[button] : button;
-        
-        // Check all connected devices
-        for (const device of this.devices.values()) {
-            if (device.connected) {
-                const btn = device.buttons[buttonIndex];
-                if (btn && !btn.pressed && btn.prevPressed) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    // Player-specific just released
-    isButtonJustReleasedForPlayer(button, playerIndex) {
-        const device = this.playerDevices.get(playerIndex);
-        if (!device?.connected) return false;
-        
-        const buttonIndex = typeof button === 'string' ? StandardMapping.buttons[button] : button;
-        const btn = device.buttons[buttonIndex];
-        return btn ? !btn.pressed && btn.prevPressed : false;
+        return this._findButtons(this.getDevices(), button).some(btn => btn.justReleased);
     }
 
     getButtonPressDuration(button) {
-        const buttonIndex = typeof button === 'string' ? StandardMapping.buttons[button] : button;
-        let maxDuration = 0;
-        
-        // Return the longest press duration from any device
-        for (const device of this.devices.values()) {
-            if (device.connected) {
-                const btn = device.buttons[buttonIndex];
-                if (btn) {
-                    const duration = btn.getPressedDuration();
-                    maxDuration = Math.max(maxDuration, duration);
-                }
-            }
-        }
-        return maxDuration;
-    }
-
-    // Player-specific press duration
-    getButtonPressDurationForPlayer(button, playerIndex) {
-        const device = this.playerDevices.get(playerIndex);
-        if (!device?.connected) return 0;
-        
-        const buttonIndex = typeof button === 'string' ? StandardMapping.buttons[button] : button;
-        const btn = device.buttons[buttonIndex];
-        return btn ? btn.getPressedDuration() : 0;
+        return this._findPressDuration(this.getDevices(), button);
     }
 
     getAxis(axis) {
-        const axisIndex = typeof axis === 'string' ? StandardMapping.axes[axis] : axis;
-        let maxValue = 0;
-        
-        // Return highest absolute value from any device
-        for (const device of this.devices.values()) {
-            if (device.connected && device.axes[axisIndex] !== undefined) {
-                const value = device.axes[axisIndex];
-                if (Math.abs(value) > Math.abs(maxValue)) {
-                    maxValue = value;
-                }
-            }
-        }
-        return maxValue;
-    }
-
-    // Player-specific axis
-    getAxisForPlayer(axis, playerIndex) {
-        const device = this.playerDevices.get(playerIndex);
-        if (!device?.connected) return 0;
-        
-        const axisIndex = typeof axis === 'string' ? StandardMapping.axes[axis] : axis;
-        return device.axes[axisIndex] || 0;
+        return this._findAxis(this.getDevices(), axis);
     }
 
     getStick(stick = 'LEFT') {
-        const xAxis = stick === 'LEFT' ? 0 : 2;
-        const yAxis = stick === 'LEFT' ? 1 : 3;
-        
-        let x = 0, y = 0;
-        let maxMagnitude = 0;
-        
-        // Return stick values from device with highest magnitude
-        for (const device of this.devices.values()) {
-            if (device.connected) {
-                const deviceX = device.axes[xAxis] || 0;
-                const deviceY = device.axes[yAxis] || 0;
-                const magnitude = deviceX * deviceX + deviceY * deviceY;
-                
-                if (magnitude > maxMagnitude) {
-                    maxMagnitude = magnitude;
-                    x = deviceX;
-                    y = deviceY;
-                }
-            }
-        }
-        
-        return { x, y };
+        return this._findStick(this.getDevices(), stick);
     }
 
-    // Player-specific stick
+    // Any connected device of a player
+    isButtonPressedForPlayer(button, playerIndex) {
+        return this._findButtons(this.getPlayerDevices(playerIndex), button).some(btn => btn.pressed);
+    }
+
+    isButtonJustPressedForPlayer(button, playerIndex) {
+        return this._findButtons(this.getPlayerDevices(playerIndex), button).some(btn => btn.justPressed);
+    }
+
+    isButtonJustReleasedForPlayer(button, playerIndex) {
+        return this._findButtons(this.getPlayerDevices(playerIndex), button).some(btn => btn.justReleased);
+    }
+
+    getButtonPressDurationForPlayer(button, playerIndex) {
+        return this._findPressDuration(this.getPlayerDevices(playerIndex), button);
+    }
+
+    getAxisForPlayer(axis, playerIndex) {
+        return this._findAxis(this.getPlayerDevices(playerIndex), axis);
+    }
+
     getStickForPlayer(stick = 'LEFT', playerIndex) {
-        const device = this.playerDevices.get(playerIndex);
-        if (!device?.connected) return { x: 0, y: 0 };
-        
-        const xAxis = stick === 'LEFT' ? 0 : 2;
-        const yAxis = stick === 'LEFT' ? 1 : 3;
-        
-        return {
-            x: device.axes[xAxis] || 0,
-            y: device.axes[yAxis] || 0
-        };
+        return this._findStick(this.getPlayerDevices(playerIndex), stick);
     }
 
     getPlayerInput(playerIndex) {
-        const device = this.playerDevices.get(playerIndex);
-        if (!device?.connected) return null;
+        if (!this.hasPlayerDevice(playerIndex)) return null;
         
         return {
             // Methods bound to this player
@@ -379,7 +321,8 @@ export class InputManager extends EventEmitter {
             getButtonPressDuration: (button) => this.getButtonPressDurationForPlayer(button, playerIndex),
             getAxis: (axis) => this.getAxisForPlayer(axis, playerIndex),
             getStick: (stick) => this.getStickForPlayer(stick, playerIndex),
-            device: device
+            device: this.getPlayerDevice(playerIndex),
+            devices: this.getPlayerDevices(playerIndex)
         };
     }
 
@@ -407,12 +350,7 @@ export class InputManager extends EventEmitter {
             // First, so the buttonup of anything still held reaches the game with its player
             device.dispose();
 
-            for (const [playerIndex, playerDevice] of [...this.playerDevices]) {
-                if (playerDevice === device) {
-                    this.unassignPlayer(playerIndex);
-                }
-            }
-
+            this.unassignDevice(deviceId);
             this.devices.delete(deviceId);
         }
     }
@@ -441,11 +379,12 @@ export class InputManager extends EventEmitter {
         }
     }
 
-    // Vibrate specific player's device
+    // Vibrate every device of a player
     vibrateForPlayer(playerIndex, duration = 200, weakMagnitude = 0.5, strongMagnitude = 1.0) {
-        const device = this.playerDevices.get(playerIndex);
-        if (device?.connected && device.vibrate) {
-            device.vibrate(duration, weakMagnitude, strongMagnitude);
+        for (const device of this.getPlayerDevices(playerIndex)) {
+            if (device.connected && device.vibrate) {
+                device.vibrate(duration, weakMagnitude, strongMagnitude);
+            }
         }
     }
 

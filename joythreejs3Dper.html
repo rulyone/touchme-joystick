@@ -131,7 +131,6 @@
             window.innerHeight/2, -window.innerHeight/2,
             0.1, 1000
         );
-        //uiCamera.position.z = 100;
         uiCamera.position.set(0, -100, window.innerHeight/2); // Move camera back and up
         uiCamera.lookAt(0, 0, 0); // Look at center
 
@@ -195,15 +194,14 @@
         controls.enableDamping = true;
         controls.dampingFactor = 0.05;
 
-        let orbitControlsEnabled = true;
+        // The renderer pauses them while a finger is on a touch control
+        window.controls = controls;
 
         // Create UI controls with the UI scene
         const uiRenderer = new ThreeJSRenderer(uiScene, uiCamera, renderer);
         
         // Create input system
         const inputManager = new InputManager();
-        //const threejsRenderer = new ThreeJSRenderer(scene, camera, renderer);
-        //threejsRenderer.controls = controls; // Pass controls reference
         
         const thumbRadius = 20;
         const touchInput = inputManager.createOnScreenDevice({ 
@@ -292,55 +290,6 @@
             Y: createButtonGlow(buttonY.position, 0xffff00)
         };
         
-        // Override touch handling to manage orbital controls
-        const originalTouchStart = touchInput._handleTouchStart.bind(touchInput);
-        touchInput._handleTouchStart = function(event) {
-            // Check if any control will be touched BEFORE calling original
-            let touchedControl = false;
-            for (const touch of event.changedTouches) {
-                const screenX = touch.clientX;
-                const screenY = touch.clientY;
-                
-                for (const control of this.controls.values()) {
-                    if (control.containsPoint(screenX, screenY, this.thumbRadius, this.thumbRadius)) {
-                        touchedControl = true;
-                        break;
-                    }
-                }
-            }
-            
-            // Disable orbit controls if touching a control
-            if (touchedControl) {
-                controls.enabled = false;
-                orbitControlsEnabled = false;
-            }
-            
-            // Now call the original handler
-            return originalTouchStart(event);
-        };
-        
-        const originalTouchEnd = touchInput._handleTouchEnd.bind(touchInput);
-        touchInput._handleTouchEnd = function(event) {
-            const result = originalTouchEnd(event);
-    
-            // Re-enable orbit controls if no active touches on any controls
-            if (this.activeTouches.size === 0) {
-                controls.enabled = true;
-                orbitControlsEnabled = true;
-            }
-            return result;
-
-        };
-
-        // Also prevent orbit controls on touch move if a control is active
-        const originalTouchMove = touchInput._handleTouchMove.bind(touchInput);
-        touchInput._handleTouchMove = function(event) {
-            if (this.activeTouches.size > 0) {
-                controls.enabled = false;
-            }
-            return originalTouchMove(event);
-        };
-        
         // Handle resize
         const resize = () => {
             const width = window.innerWidth - 40;
@@ -377,18 +326,6 @@
             buttonY.position = { x: buttonsCenterX, y: buttonsCenterY + 2.2 * thumbRadius };
             
         };
-
-        // check if any touch control is active (to allow disabling of OrbitControls)
-        function isAnyControlActive() {
-            // Check if any control is being touched (not just pressed)
-            for (const control of touchInput.controls.values()) {
-                if (control.touchId !== null) {  // Control is being touched
-                    return true;
-                }
-            }
-            return false;
-        }
-
 
         // Add a character to control with joystick
 
@@ -580,9 +517,6 @@
             controls.update();
             inputManager.update();
 
-            // Only disable orbit controls if a control is actually active
-            controls.enabled = !isAnyControlActive();
-            
             // Update button glows
             glows.A.material.opacity = inputManager.isButtonPressed(StandardMapping.buttons.A) ? 0.5 : 0;
             glows.B.material.opacity = inputManager.isButtonPressed(StandardMapping.buttons.B) ? 0.5 : 0;
