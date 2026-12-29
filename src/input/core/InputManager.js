@@ -6,6 +6,9 @@ import { StandardMapping } from "./StandardMapping.js";
 
 export { StandardMapping, DefaultKeys };
 
+// Sticks tilted less than this could be drifting, instead of being used by the player
+const USED_AXIS = 0.5;
+
 // Main Input Manager
 export class InputManager extends EventEmitter {
     constructor(options = {}) {
@@ -206,15 +209,40 @@ export class InputManager extends EventEmitter {
             });
         });
 
+        device.on('buttondown', () => this._onDeviceUsed(device));
+        device.on('axischange', ({ value }) => {
+            if (Math.abs(value) > USED_AXIS) this._onDeviceUsed(device);
+        });
+        device.on('disconnected', () => {
+            this._findControlsReplacedBy(device).forEach(onScreen => onScreen._setAutoHidden(false));
+        });
+
         return device;
+    }
+
+    _onDeviceUsed(device) {
+        this._findControlsReplacedBy(device).forEach(onScreen => onScreen._onOtherDeviceUsed());
+    }
+
+    // The touch controls that a player doesn't need while they use this device.
+    // Devices without a player can be used by anyone
+    _findControlsReplacedBy(device) {
+        if (device instanceof OnScreenDevice) return [];
+
+        const players = this._getPlayerIndexes(device);
+        return this.getOnScreenDevices().filter(onScreen => {
+            const others = this._getPlayerIndexes(onScreen);
+            return players.length === 0 || others.length === 0 || others.some(index => players.includes(index));
+        });
+    }
+
+    _getPlayerIndexes(device) {
+        return [...this.playerDevices.keys()].filter(index => this.playerDevices.get(index).includes(device));
     }
 
     // First player this device belongs to, or null
     _getPlayerIndex(device) {
-        for (const [index, devices] of this.playerDevices) {
-            if (devices.includes(device)) return index;
-        }
-        return null;
+        return this._getPlayerIndexes(device)[0] ?? null;
     }
 
     update() {

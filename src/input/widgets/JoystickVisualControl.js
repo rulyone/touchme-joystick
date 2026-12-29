@@ -240,11 +240,8 @@ export class JoystickVisualControl extends VisualControl {
     }
 
     _updateVisibility() {
-        if (!this.hideUntilTouched) return;
-
-        const visible = this.touchId !== null;
-        this.renderer.updateVisual(this.baseVisual, { visible });
-        this.renderer.updateVisual(this.knobVisual, { visible });
+        const isWaiting = this.hideUntilTouched && this.touchId === null;
+        this._updateVisuals({ visible: this._isAvailable() && !isWaiting });
     }
 
     _updateBasePosition() {

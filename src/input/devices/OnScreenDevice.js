@@ -26,6 +26,10 @@ export class OnScreenDevice extends InputDevice {
         this.stickPressesButtons = options.stickPressesButtons ?? false;
         // Whether the phone vibrates when a button is pressed. Can be a number of milliseconds
         this.vibrateOnPress = options.vibrateOnPress ?? false;
+        // Whether the controls hide while the player uses another device, until they touch the screen
+        this.autoHide = options.autoHide ?? false;
+        this._visible = true; // what the game wants
+        this._autoHidden = false;
         
         // Initialize standard gamepad layout
         this.axes = [0, 0, 0, 0];
@@ -45,6 +49,58 @@ export class OnScreenDevice extends InputDevice {
 
     setThumbRadius(radius) {
         this.thumbRadius = radius;
+    }
+
+    set visible(visible) {
+        this._visible = visible;
+        this._autoHidden = false;
+        this._updateVisibility();
+    }
+
+    // Whether the controls are on the screen right now
+    get visible() {
+        return this._visible && !this._autoHidden;
+    }
+
+    _setAutoHidden(hidden) {
+        if (hidden === this._autoHidden) return;
+
+        this._autoHidden = hidden;
+        this._updateVisibility();
+    }
+
+    _updateVisibility() {
+        for (const control of this.controls.values()) {
+            if (!this.visible) {
+                this._releaseControl(control);
+            }
+            control._updateVisibility();
+        }
+    }
+
+    // The player used another device
+    _onOtherDeviceUsed() {
+        if (!this.autoHide) return;
+
+        const isInUse = [...this.activeTouches].some(([identifier, { controls }]) =>
+            identifier !== 'mouse' || controls.length > 0);
+        if (!isInUse) {
+            this._setAutoHidden(true);
+        }
+    }
+
+    // Let go of a control, even if there are fingers on it
+    _releaseControl(control) {
+        for (const [identifier, touchData] of this.activeTouches) {
+            if (!touchData.controls.includes(control)) continue;
+
+            control.handleTouchEnd({ identifier });
+            touchData.controls = touchData.controls.filter(other => other !== control);
+        }
+    }
+
+    _getAvailableControls() {
+        return [...this.controls.values()].filter(control => control._isAvailable());
     }
 
     _setupEventListeners() {
@@ -158,6 +214,9 @@ export class OnScreenDevice extends InputDevice {
         control.inputManager = this.inputManager;
         control.parentDevice = this;
         control._createVisual();
+        if (!control._isAvailable()) {
+            control._updateVisibility();
+        }
 
         control.on('press', (data) => {
             if (data.buttonIndex !== undefined) {
@@ -239,6 +298,14 @@ export class OnScreenDevice extends InputDevice {
         event.preventDefault();
         this._endLostTouches(event);
 
+        // A touch that brings the controls back doesn't press them, the player couldn't see them.
+        // Clicks don't bring them back, players use the mouse along with the keyboard
+        const bringsBack = this._autoHidden && event.changedTouches[0]?.identifier !== 'mouse';
+        const available = bringsBack ? [] : this._getAvailableControls();
+        if (bringsBack) {
+            this._setAutoHidden(false);
+        }
+
         for (let i = 0; i < event.changedTouches.length; i++) {
             const touch = event.changedTouches[i];
             const screenX = touch.clientX;
@@ -246,7 +313,7 @@ export class OnScreenDevice extends InputDevice {
 
             const touchedControls = [];
 
-            for (const control of this.controls.values()) {
+            for (const control of available) {
                 if (!control.floating && control.containsPoint(screenX, screenY, this.thumbRadius, this.thumbRadius)) {
                     control.handleTouchStart(touch, screenX, screenY);
                     touchedControls.push(control);
@@ -255,7 +322,7 @@ export class OnScreenDevice extends InputDevice {
 
             // Floating joysticks cover a big area, so they only get touches nothing else wants
             if (touchedControls.length === 0) {
-                for (const control of this.controls.values()) {
+                for (const control of available) {
                     if (control.floating && control.touchId === null && control.containsPoint(screenX, screenY)) {
                         control.handleTouchStart(touch, screenX, screenY);
                         touchedControls.push(control);
@@ -266,7 +333,8 @@ export class OnScreenDevice extends InputDevice {
 
             this.activeTouches.set(touch.identifier, {
                 controls: touchedControls,
-                startedOnControl: touchedControls.length > 0
+                startedOnControl: touchedControls.length > 0,
+                bringsBack
             });
         }
         this._updateUITouch();
@@ -293,7 +361,7 @@ export class OnScreenDevice extends InputDevice {
             const screenY = touch.clientY;
 
             const touchData = this.activeTouches.get(touch.identifier);
-            if (!touchData) continue;
+            if (!touchData || touchData.bringsBack) continue;
 
             // A second finger can land on a held joystick or D-pad, but only the one that grabbed it holds it
             const holdsStick = touchData.controls.some(control =>
@@ -301,7 +369,7 @@ export class OnScreenDevice extends InputDevice {
             const canEnterButtons = this.stickPressesButtons || !holdsStick;
 
             // Check all controls for touch overlap
-            for (const control of this.controls.values()) {
+            for (const control of this._getAvailableControls()) {
                 const isCurrentlyTouched = touchData.controls.includes(control);
                 const isNowTouched = control.containsPoint(screenX, screenY, this.thumbRadius, this.thumbRadius);
 
