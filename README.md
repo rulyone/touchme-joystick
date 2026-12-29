@@ -26,10 +26,25 @@ You also have other Demos in [joyfloating.html](joyfloating.html) (floating joys
 
 ## Installation
 
+```
+npm install touchme-joystick
+```
+
+```javascript
+import { InputManager, StandardMapping, Canvas2DRenderer } from 'touchme-joystick';
+import { ThreeJSRenderer } from 'touchme-joystick/three'; // only if you use Three.js, 0.140 or newer
+```
+
+It includes TypeScript types.
+
+Without npm, copy this folder into your project and import the files:
+
 ```javascript
 import { InputManager, StandardMapping } from './touchme-joystick/src/input/core/InputManager.js';
 import { Canvas2DRenderer } from './touchme-joystick/src/input/renderers/Canvas2DRenderer.js';
 ```
+
+The examples below import the files. With npm, import the same names from `touchme-joystick`, or from `touchme-joystick/three` for the Three.js renderers.
 
 ## Quick Start
 
@@ -225,7 +240,8 @@ StandardMapping.buttons = {
   SELECT: 8, START: 9,
   LS: 10, RS: 11,
   DPAD_UP: 12, DPAD_DOWN: 13,
-  DPAD_LEFT: 14, DPAD_RIGHT: 15
+  DPAD_LEFT: 14, DPAD_RIGHT: 15,
+  HOME: 16
 };
 
 StandardMapping.axes = {

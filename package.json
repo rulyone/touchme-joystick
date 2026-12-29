@@ -1,11 +1,59 @@
 {
   "name": "touchme-joystick",
-  "private": true,
+  "version": "1.0.0",
+  "description": "Touch joysticks and buttons, gamepads and keyboards for web games, for one or more players. Works with Canvas, Three.js or your own renderer",
+  "keywords": [
+    "joystick",
+    "virtual-joystick",
+    "touch",
+    "gamepad",
+    "keyboard",
+    "input",
+    "game",
+    "multiplayer",
+    "canvas",
+    "threejs"
+  ],
+  "license": "MIT",
+  "homepage": "https://quantumentangled.dev/touchme-joystick/joythreejs3Dper.html",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rulyone/touchme-joystick.git"
+  },
+  "bugs": "https://github.com/rulyone/touchme-joystick/issues",
   "type": "module",
+  "sideEffects": false,
+  "types": "./types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./three": {
+      "types": "./types/three.d.ts",
+      "default": "./src/three.js"
+    }
+  },
+  "files": [
+    "src",
+    "types"
+  ],
   "scripts": {
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "test:types": "tsc -p test/types",
+    "prepublishOnly": "npm test && npm run test:types"
+  },
+  "peerDependencies": {
+    "three": ">=0.140.0"
+  },
+  "peerDependenciesMeta": {
+    "three": {
+      "optional": true
+    }
   },
   "devDependencies": {
-    "three": "0.179.1"
+    "@types/three": "0.179.0",
+    "three": "0.179.1",
+    "typescript": "7.1.2"
   }
 }
