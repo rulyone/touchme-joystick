@@ -1,6 +1,6 @@
 import { InputDevice } from "./InputDevice.js";
 import { Button } from "../core/Button.js";
-import { StandardMapping } from "../core/StandardMapping.js";
+import { StandardMapping, findButtonIndex } from "../core/StandardMapping.js";
 
 // Keys are KeyboardEvent.code values: positions on the keyboard, the same on every layout.
 // They map to a StandardMapping button name, a button index, or a stick direction
@@ -66,8 +66,8 @@ export class KeyboardDevice extends InputDevice {
     _parseTarget(code, name) {
         if (Object.hasOwn(STICK_DIRECTIONS, name)) return STICK_DIRECTIONS[name];
 
-        const button = Object.hasOwn(StandardMapping.buttons, name) ? StandardMapping.buttons[name] : name;
-        if (!Number.isInteger(button) || button < 0) {
+        const button = findButtonIndex(name);
+        if (button === null) {
             throw new Error(`Key "${code}" is mapped to "${name}", which is not a button or a stick direction`);
         }
         this._getButton(button);

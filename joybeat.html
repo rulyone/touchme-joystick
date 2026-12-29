@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8">
+    <title>Jump On The Beat Demo</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #1d2138; user-select: none; -webkit-user-select: none; }
+        canvas { position: fixed; top: 0; left: 0; touch-action: none; }
+        #info {
+            position: fixed;
+            z-index: 1;
+            top: 10px;
+            width: 100%;
+            text-align: center;
+            font-family: Arial, sans-serif;
+            font-size: 13px;
+            color: #dddddd;
+            pointer-events: none;
+        }
+        #info button { pointer-events: auto; margin-top: 4px; }
+        #sizes {
+            display: inline-grid;
+            grid-template-columns: auto 140px 2em;
+            gap: 4px 8px;
+            margin-top: 6px;
+            padding: 8px 12px;
+            text-align: left;
+            background: #1d2138dd;
+            border-radius: 8px;
+            pointer-events: auto;
+        }
+        #sizes[hidden] { display: none; }
+    </style>
+</head>
+<body>
+    <div id="info">
+        Tap an arrow for each beat. Only double up jumps over the gaps.<br>
+        Height: <span id="height">0</span> &nbsp; Coins: <span id="coins">0</span> &nbsp; <span id="start">Tap to start the music</span><br>
+        <button id="arrange">Arrange controls</button>
+        <button id="reset" hidden>Reset</button>
+        <span id="help" hidden><br>One finger moves, two resize. Size: <span id="size"></span></span><br>
+        <div id="sizes" hidden></div>
+    </div>
+    <canvas id="game"></canvas>
+    <canvas id="controls"></canvas>
+
+    <script type="module">
+        import { InputManager, StandardMapping } from './src/input/core/InputManager.js';
+        import { Canvas2DRenderer } from './src/input/renderers/Canvas2DRenderer.js';
+
+        const { DPAD_LEFT, DPAD_RIGHT, DPAD_UP, Y } = StandardMapping.buttons;
+        const DOUBLE_UP = 17; // gamepads use the buttons from 0 to 16
+
+        const BEAT = 0.6; // seconds, 100 beats per minute
+        const LATE = 0.15; // a tap this long after a beat still counts for it
+        const COLUMNS = 5;
+
+        const game = document.getElementById('game');
+        const ctx = game.getContext('2d');
+        const renderer = new Canvas2DRenderer(document.getElementById('controls'));
+        const inputManager = new InputManager();
+        const device = inputManager.createOnScreenDevice({ renderer, vibrateOnPress: true, autoHide: true });
+
+        const dpad = device.createDPad({
+            id: 'dpad',
+            position: { x: 0, y: 0 }, // set in resize()
+            size: 85,
+            color: '#5577dd',
+            buttons: { left: DPAD_LEFT, right: DPAD_RIGHT, up: DPAD_UP, doubleUp: DOUBLE_UP },
+            diagonals: false,
+            multiTouch: true
+        });
+
+        inputManager.createKeyboardDevice({
+            keys: { ArrowLeft: DPAD_LEFT, ArrowRight: DPAD_RIGHT, ArrowUp: DPAD_UP, Space: DOUBLE_UP }
+        });
+
+        // Players can put the arrows where they want, and make them bigger or smaller
+        const showSize = () => {
+            document.getElementById('size').textContent = Math.round(dpad.size);
+        };
+        const save = () => {
+            localStorage.setItem('joybeat-controls', JSON.stringify(device.getLayout()));
+            localStorage.setItem('joybeat-sizes', JSON.stringify(dpad.sizes));
+        };
+        device.setLayout(JSON.parse(localStorage.getItem('joybeat-controls')));
+        dpad.sizes = JSON.parse(localStorage.getItem('joybeat-sizes')) ?? {};
+        device.on('layoutchange', save);
+
+        // A slider for each arrow
+        const sizes = document.getElementById('sizes');
+        const NAMES = { doubleUp: 'Double up', up: 'Up', left: 'Left', right: 'Right' };
+        for (const [direction, name] of Object.entries(NAMES)) {
+            sizes.insertAdjacentHTML('beforeend', `<label for="${direction}">${name}</label>
+                <input id="${direction}" type="range" min="0.5" max="2" step="0.1"><span></span>`);
+            sizes.querySelector(`#${direction}`).addEventListener('input', (event) => {
+                dpad.sizes = { ...dpad.sizes, [direction]: Number(event.target.value) };
+                showSliders();
+                save();
+            });
+        }
+        const showSliders = () => {
+            for (const [direction, size] of Object.entries(dpad.sizes)) {
+                const slider = sizes.querySelector(`#${direction}`);
+                slider.value = size;
+                slider.nextElementSibling.textContent = size;
+            }
+        };
+        showSliders();
+
+        const arrange = document.getElementById('arrange');
+        const reset = document.getElementById('reset');
+        arrange.addEventListener('click', () => {
+            device.editing = !device.editing;
+            arrange.textContent = device.editing ? 'Done' : 'Arrange controls';
+            reset.hidden = !device.editing;
+            document.getElementById('help').hidden = !device.editing;
+            sizes.hidden = !device.editing;
+        });
+        reset.addEventListener('click', () => {
+            device.setLayout(null);
+            dpad.sizes = {};
+            showSliders();
+            save();
+        });
+
+        // Columns and rows of each jump. Y is for gamepads, they have no double up
+        const JUMPS = {
+            [DPAD_LEFT]: [-1, 0],
+            [DPAD_RIGHT]: [1, 0],
+            [DPAD_UP]: [0, 1],
+            [DOUBLE_UP]: [0, 2],
+            [Y]: [0, 2]
+        };
+
+        // The last arrow since the previous jump
+        let chosen = null;
+        inputManager.on('buttondown', ({ button }) => {
+            chosen = JUMPS[button] ?? chosen;
+        });
+
+        // Browsers only allow sound after the player did something
+        const audio = new AudioContext();
+        let startTime = null;
+        const startMusic = async () => {
+            await audio.resume();
+            if (startTime !== null) return;
+            startTime = audio.currentTime + 0.1;
+            document.getElementById('start').hidden = true;
+            playBeat(0);
+        };
+        for (const type of ['touchend', 'mouseup', 'keydown']) window.addEventListener(type, startMusic);
+
+        const playNote = (time, from, to, length, volume) => {
+            const oscillator = audio.createOscillator();
+            const gain = audio.createGain();
+            oscillator.frequency.setValueAtTime(from, time);
+            oscillator.frequency.exponentialRampToValueAtTime(to, time + length);
+            gain.gain.setValueAtTime(volume, time);
+            gain.gain.exponentialRampToValueAtTime(0.001, time + length);
+            oscillator.connect(gain).connect(audio.destination);
+            oscillator.start(time);
+            oscillator.stop(time + length);
+        };
+        const playBeat = (beat) => {
+            const time = startTime + beat * BEAT;
+            const note = [220, 262, 330, 294][beat % 4];
+            playNote(time, 150, 45, 0.18, 0.7); // drum
+            playNote(time, note, note, 0.3, 0.12);
+            playNote(time + BEAT / 2, note * 1.5, note * 1.5, 0.15, 0.06);
+        };
+
+        // Every fourth row is a gap, and some tiles are missing in the second one
+        const hasTile = (column, row) => {
+            if (column < 0 || column >= COLUMNS || row % 4 === 3) return false;
+            return row % 4 !== 1 || (row * 7 + column * 3) % 5 > 1;
+        };
+        const taken = new Set();
+        const hasCoin = (column, row) =>
+            row > 0 && hasTile(column, row) && (row * 5 + column * 11) % 7 === 0 && !taken.has(`${column},${row}`);
+
+        const player = { column: 2, row: 0, from: { column: 2, row: 0 }, jumpedAt: -1 };
+        let coins = 0;
+        const jump = ([columns, rows], now) => {
+            const column = player.column + columns;
+            const row = player.row + rows;
+            player.from = { column: player.column, row: player.row };
+            player.jumpedAt = now;
+            if (!hasTile(column, row)) return; // jumps in place
+
+            player.column = column;
+            player.row = row;
+            if (hasCoin(column, row)) {
+                taken.add(`${column},${row}`);
+                document.getElementById('coins').textContent = ++coins;
+            }
+            document.getElementById('height').textContent = row;
+        };
+
+        let lastBeat = -1;
+        let hasJumped = true;
+        const followBeat = (now) => {
+            const beat = Math.floor((now - startTime) / BEAT);
+            const sinceBeat = now - startTime - beat * BEAT;
+            if (beat > lastBeat) {
+                lastBeat = beat;
+                hasJumped = false;
+                playBeat(beat + 1); // ahead of time, so it's always exact
+                if (chosen === null) return;
+            } else if (hasJumped || chosen === null || sinceBeat > LATE) {
+                return; // the tap waits for the next beat
+            }
+            jump(chosen, now);
+            chosen = null;
+            hasJumped = true;
+        };
+
+        const view = { width: 0, height: 0, cell: 0, left: 0, bottom: 0 };
+        const resize = () => {
+            view.width = window.innerWidth;
+            view.height = window.innerHeight;
+            const ratio = window.devicePixelRatio;
+            game.width = view.width * ratio;
+            game.height = view.height * ratio;
+            game.style.width = `${view.width}px`;
+            game.style.height = `${view.height}px`;
+            ctx.scale(ratio, ratio);
+            renderer.setSize(view.width, view.height);
+
+            // On a phone in portrait the controls go below the tiles, in landscape next to them
+            const isPortrait = view.height > view.width;
+            dpad.position = { x: isPortrait ? view.width / 2 : 125, y: view.height - 70 };
+            view.bottom = isPortrait ? view.height - 240 : view.height - 20;
+            view.cell = Math.min((view.width - 20) / COLUMNS, (view.bottom - 85) / 5);
+            view.left = (view.width - view.cell * COLUMNS) / 2;
+        };
+
+        let cameraRow = 0;
+        const draw = (now) => {
+            const { cell } = view;
+            cameraRow += (player.row - cameraRow) * 0.12;
+            const getX = (column) => view.left + column * cell;
+            const getY = (row) => view.bottom - (row - cameraRow + 1) * cell;
+
+            const sinceBeat = startTime === null ? BEAT : Math.max(0, now - startTime) % BEAT;
+            const pulse = Math.max(0, 1 - sinceBeat / 0.25);
+            ctx.clearRect(0, 0, view.width, view.height);
+            for (let row = Math.max(0, Math.floor(cameraRow) - 1); getY(row) > 80; row++) {
+                for (let column = 0; column < COLUMNS; column++) {
+                    if (!hasTile(column, row) || getY(row) > view.bottom) continue;
+                    ctx.fillStyle = `hsl(${(row * 25) % 360} 45% ${38 + pulse * 14}%)`;
+                    ctx.fillRect(getX(column) + 3, getY(row) + 3, cell - 6, cell - 6);
+                    if (hasCoin(column, row)) {
+                        ctx.fillStyle = '#ffcc33';
+                        ctx.beginPath();
+                        ctx.arc(getX(column) + cell / 2, getY(row) + cell / 2, cell * 0.15, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            }
+
+            const progress = Math.min(1, (now - player.jumpedAt) / 0.2);
+            const between = (from, to) => from + (to - from) * progress;
+            const x = getX(between(player.from.column, player.column)) + cell / 2;
+            const y = getY(between(player.from.row, player.row)) + cell / 2 - Math.sin(progress * Math.PI) * cell * 0.4;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(x, y, cell * 0.27, 0, Math.PI * 2);
+            ctx.fill();
+        };
+
+        function update() {
+            requestAnimationFrame(update);
+            inputManager.update();
+            const now = audio.currentTime;
+            if (startTime !== null && now >= startTime) followBeat(now);
+            draw(now);
+            if (device.editing) showSize();
+        }
+
+        resize();
+        window.addEventListener('resize', resize);
+        requestAnimationFrame(update);
+    </script>
+</body>
+</html>

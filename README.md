@@ -12,7 +12,7 @@ Here's a Demo using ThreeJS using 2 cameras, a Perspective camera to show the wo
 
 You can view the source code of the Demo at [joythreejs3Dper.html](joythreejs3Dper.html)
 
-You also have other Demos in [joyfloating.html](joyfloating.html) (floating joysticks to move and aim), [joydpad.html](joydpad.html) (D-pad to move on a grid, with controls you can fade and arrange), joycanvasmin.html (supports multiplayer), joythreejsmin.html (only using an Ortographic camera) and joythreejs3Dmin.html (if you are only interested in the pieces that creates a touch joystick)
+You also have other Demos in [joyfloating.html](joyfloating.html) (floating joysticks to move and aim), [joydpad.html](joydpad.html) (D-pad to move on a grid, with controls you can fade and arrange), [joybeat.html](joybeat.html) (jump on each beat of the music, with a D-pad that has a double arrow), joycanvasmin.html (supports multiplayer), joythreejsmin.html (only using an Ortographic camera) and joythreejs3Dmin.html (if you are only interested in the pieces that creates a touch joystick)
 
 <img src="demo_custom_layout.png?raw=true" width="20%" alt="Custom layout demo">
 
@@ -304,7 +304,40 @@ if (inputManager.isButtonJustPressed('DPAD_UP')) menu.previous();
 
 It presses the `DPAD_UP`, `DPAD_DOWN`, `DPAD_LEFT` and `DPAD_RIGHT` buttons, the same as the D-pad of a gamepad. One thumb is enough, it can slide from one direction to another.
 
-If you extend `AbstractRenderer`, draw the `dpad-arm` visuals: one for each `direction`, all with the `position` and `size` of the D-pad.
+### Other Arrows
+
+A D-pad can have other arrows, and they can press any button. This one is for a game that jumps left, right, up or twice as high on each beat of its music. It has a second arrow above the one to go up, and none to go down:
+
+```javascript
+const DOUBLE_UP = 17; // gamepads use the buttons from 0 to 16
+
+device.createDPad({
+  id: 'dpad',
+  position: { x: 100, y: 300 },
+  size: 60,
+  buttons: {
+    left: 'DPAD_LEFT',
+    right: 'DPAD_RIGHT',
+    up: 'DPAD_UP',
+    doubleUp: DOUBLE_UP
+  },
+  sizes: { doubleUp: 1.3 },  // Optional: make some arrows bigger or smaller than the others, 1 by default
+  diagonals: false,  // one arrow at a time
+  multiTouch: true   // Optional: every finger presses its own arrow, to tap fast with both thumbs. false by default
+});
+
+inputManager.on('buttondown', ({ button }) => {
+  if (button === DOUBLE_UP) nextJump = 'double up';
+});
+```
+
+`sizes` can change at any time too: `dpad.sizes = { left: 1.2, right: 1.2 }`.
+
+There are also `doubleDown`, `doubleLeft` and `doubleRight`. Gamepads don't have a button for them, so use one of the others there. Keyboards can have a key for it: `keys: { Space: 17 }`.
+
+You can see it in [joybeat.html](joybeat.html).
+
+If you extend `AbstractRenderer`, draw the `dpad-arm` visuals: one for each `direction`, all with the `position` and `size` of the D-pad. `sizes` has the relative size of all of them.
 
 ## Advanced
 

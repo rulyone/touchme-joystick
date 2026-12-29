@@ -121,7 +121,7 @@ export class BaseCanvasRenderer extends AbstractRenderer {
                 ctx.fillStyle = this._toColorString(visual.color);
                 ctx.globalAlpha = visual.opacity ?? 0.7;
                 ctx.beginPath();
-                traceDPadArm(ctx, visual.direction, visual.position.x, visual.position.y, visual.size, this.yDown);
+                traceDPadArm(ctx, visual, visual.position.x, visual.position.y, visual.size, this.yDown);
                 ctx.fill();
                 break;
                 

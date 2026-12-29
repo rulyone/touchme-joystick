@@ -367,11 +367,20 @@ export interface ControlPlace {
 /** The place of every control that the player changed, by the id of the control. */
 export type ControlLayout = Record<string, ControlPlace>;
 
+/** The double arrows go after the tip of the normal ones. */
+export type DPadDirection = 'up' | 'down' | 'left' | 'right' | 'doubleUp' | 'doubleDown' | 'doubleLeft' | 'doubleRight';
+
 export interface DPadOptions extends ControlOptions {
+    /** The arrows it has and the button of each one, the four of a gamepad by default. */
+    buttons?: Partial<Record<DPadDirection, ButtonName | number>>;
+    /** Of each arrow, relative to the others: 1.5 is half as big again. 1 by default. */
+    sizes?: Partial<Record<DPadDirection, number>>;
     /** Color of the pressed directions, a lighter shade of color by default. */
     activeColor?: Color;
     /** Press two directions at once between them, true by default. */
     diagonals?: boolean;
+    /** Let every finger press its own arrow, eg: to tap fast with both thumbs. False by default, only the first one does. */
+    multiTouch?: boolean;
     /** Center that presses nothing, relative to the size. 0.2 by default. */
     deadzone?: number;
 }
@@ -428,9 +437,15 @@ export interface JoystickControl extends Control {
 
 export interface DPadControl extends Control {
     readonly type: 'dpad';
+    /** Of each arrow, relative to the others. The ones that are left out when setting it are 1. */
+    get sizes(): Partial<Record<DPadDirection, number>>;
+    set sizes(sizes: Partial<Record<DPadDirection, number>>);
+    /** Index of the button of each arrow. */
+    readonly buttons: Readonly<Partial<Record<DPadDirection, number>>>;
     color: Color;
     activeColor: Color;
     diagonals: boolean;
+    multiTouch: boolean;
     deadzone: number;
 }
 
@@ -463,7 +478,9 @@ export interface VisualProperties {
     /** Knob of a joystick only. */
     radius?: number;
     /** Arms of a D-pad only. */
-    direction?: 'up' | 'down' | 'left' | 'right';
+    direction?: DPadDirection;
+    /** Relative size of every arm of the same D-pad. */
+    sizes?: Partial<Record<DPadDirection, number>>;
     pressed?: boolean;
 }
 

@@ -26,3 +26,9 @@ export const StandardMapping = {
         RIGHT_STICK_Y: 3
     }
 };
+
+// Index of a button by its name, or by its own index. Null if there is no such button
+export function findButtonIndex(button) {
+    const index = Object.hasOwn(StandardMapping.buttons, button) ? StandardMapping.buttons[button] : button;
+    return Number.isInteger(index) && index >= 0 ? index : null;
+}

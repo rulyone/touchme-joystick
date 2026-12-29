@@ -415,9 +415,9 @@ export class OnScreenDevice extends InputDevice {
             const touchData = this.activeTouches.get(touch.identifier);
             if (!touchData || touchData.isIgnored) continue;
 
-            // A second finger can land on a held joystick or D-pad, but only the one that grabbed it holds it
+            // A second finger can land on a held joystick, but only the one that grabbed it holds it
             const holdsStick = touchData.controls.some(control =>
-                control.type !== 'button' && control.touchId === touch.identifier);
+                control.type !== 'button' && control._isHeldBy(touch.identifier));
             const canEnterButtons = this.stickPressesButtons || !holdsStick;
 
             // Check all controls for touch overlap
