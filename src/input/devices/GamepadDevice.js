@@ -24,7 +24,6 @@ export class GamepadDevice extends InputDevice {
         // Configuration
         this.deadzone = options.deadzone ?? 0.1;
         this.invertYAxis = options.invertYAxis !== undefined ? options.invertYAxis : true; // Default to true
-        this.axisThreshold = options.axisThreshold ?? 0.5; // For treating axes as buttons (triggers)
         
         // Copy initial state
         this._updateFromGamepad();

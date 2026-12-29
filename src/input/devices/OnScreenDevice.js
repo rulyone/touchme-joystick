@@ -42,13 +42,6 @@ export class OnScreenDevice extends InputDevice {
         this.thumbRadius = radius;
     }
 
-    _normalizeRadius(touch) {        
-        return {
-            x: this.thumbRadius,
-            y: this.thumbRadius
-        };
-    }
-
     _setupEventListeners() {
         // Better detection for CompositeCanvasRenderer
         if (this.renderer.getAllCanvases) {
@@ -229,13 +222,10 @@ export class OnScreenDevice extends InputDevice {
             const screenX = touch.clientX;
             const screenY = touch.clientY;
 
-            // Normalize radius
-            const normalizedRadius = this._normalizeRadius(touch);
-
             const touchedControls = [];
 
             for (const control of this.controls.values()) {
-                if (!control.floating && control.containsPoint(screenX, screenY, normalizedRadius.x, normalizedRadius.y)) {
+                if (!control.floating && control.containsPoint(screenX, screenY, this.thumbRadius, this.thumbRadius)) {
                     control.handleTouchStart(touch, screenX, screenY);
                     touchedControls.push(control);
                 }
@@ -254,11 +244,7 @@ export class OnScreenDevice extends InputDevice {
 
             this.activeTouches.set(touch.identifier, {
                 controls: touchedControls,
-                startedOnControl: touchedControls.length > 0,
-                lastX: screenX,
-                lastY: screenY,
-                radiusX: normalizedRadius.x,
-                radiusY: normalizedRadius.y
+                startedOnControl: touchedControls.length > 0
             });
         }
         this._updateUITouch();
@@ -287,8 +273,6 @@ export class OnScreenDevice extends InputDevice {
             const touchData = this.activeTouches.get(touch.identifier);
             if (!touchData) continue;
 
-            const normalizedRadius = this._normalizeRadius(touch);
-
             // A second finger can land on a held joystick, but only the one that grabbed it holds it
             const holdsStick = touchData.controls.some(control =>
                 control.type === 'joystick' && control.touchId === touch.identifier);
@@ -297,7 +281,7 @@ export class OnScreenDevice extends InputDevice {
             // Check all controls for touch overlap
             for (const control of this.controls.values()) {
                 const isCurrentlyTouched = touchData.controls.includes(control);
-                const isNowTouched = control.containsPoint(screenX, screenY, normalizedRadius.x, normalizedRadius.y);
+                const isNowTouched = control.containsPoint(screenX, screenY, this.thumbRadius, this.thumbRadius);
 
                 if (control.type === 'button') {
                     if (!isCurrentlyTouched && isNowTouched) {
@@ -319,9 +303,6 @@ export class OnScreenDevice extends InputDevice {
                     control.handleTouchMove(touch, screenX, screenY);
                 }
             }
-
-            touchData.lastX = screenX;
-            touchData.lastY = screenY;
         }
     }
 
