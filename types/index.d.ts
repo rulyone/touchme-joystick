@@ -122,9 +122,19 @@ export interface PlayerInput {
     devices: InputDevice[];
 }
 
+export interface InputManagerOptions {
+    /** For every gamepad that connects. */
+    gamepad?: GamepadDeviceOptions & {
+        /** True by default. */
+        vibrateOnConnect?: boolean;
+        /** Write to the console when gamepads connect and disconnect, true by default. */
+        logConnections?: boolean;
+    };
+}
+
 export interface InputManager extends EventEmitter<InputEvents> {}
 export class InputManager {
-    constructor();
+    constructor(options?: InputManagerOptions);
 
     readonly supportsGamepad: boolean;
 

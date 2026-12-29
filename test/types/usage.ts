@@ -48,6 +48,8 @@ inputManager
     .on('buttonup', (event) => { const duration: number = event.duration; })
     .on('axischange', ({ axis, value }) => { const sum: number = axis + value; });
 
+new InputManager({ gamepad: { deadzone: 0.2, invertYAxis: false, vibrateOnConnect: false, logConnections: false } }).dispose();
+
 const composite = new CompositeCanvasRenderer();
 composite.addCanvas('player1', canvas);
 composite.setActiveCanvas('player1');

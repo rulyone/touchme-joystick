@@ -329,12 +329,23 @@ Sticks ignore movements smaller than the deadzone, `0.1` by default. From there 
 const joystick = device.createJoystick({ id: 'joystick', position: { x: 100, y: 300 }, size: 60, deadzone: 0.05 });
 
 // Worn gamepads may need a bigger one
-inputManager.on('gamepadconnected', (e) => {
-  e.device.deadzone = 0.2;
-});
+const inputManager = new InputManager({ gamepad: { deadzone: 0.2 } });
 ```
 
 > **Changed:** each axis used to have its own deadzone, so sticks jumped from 0 to `0.1` and almost straight directions became exactly straight. Values at full tilt are the same, smaller ones are now a bit lower. If your game needs exactly straight directions (eg: in a menu), compare `stick.x` and `stick.y` and use the biggest.
+
+### Gamepad Options
+```javascript
+const inputManager = new InputManager({
+  gamepad: {
+    deadzone: 0.2,            // 0.1 by default
+    invertYAxis: false,       // Sticks read up as -1, like the browser reports them. true by default
+    vibrateOnConnect: false,  // true by default
+    logConnections: false     // Don't write to the console when they connect, true by default
+  }
+});
+```
+To change one of them later, eg: in a settings menu, use `deadzone` and `invertYAxis` of the devices in `inputManager.getGamepads()`.
 
 ### Joystick Gate Shape
 ```javascript
