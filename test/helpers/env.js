@@ -40,6 +40,7 @@ export function createCanvas({ left = 0, top = 0 } = {}) {
     return Object.assign(new EventTarget(), {
         width: 400,
         height: 400,
+        style: {},
         getContext: () => context,
         getBoundingClientRect: () => ({ left, top, right: left + 400, bottom: top + 400, width: 400, height: 400 })
     });
@@ -69,11 +70,11 @@ export const STICK_AT = { x: 300, y: 100 };
 
 // A manager with one on-screen device, assigned to player 0, that has a button (index 0)
 // and a left joystick, driven by touch events.
-export function createTouchSetup() {
+export function createTouchSetup(options) {
     const renderer = createRenderer();
     const { canvas } = renderer;
     const manager = createManager();
-    const device = manager.createOnScreenDevice({ renderer });
+    const device = manager.createOnScreenDevice({ renderer, ...options });
     manager.assignDeviceToPlayer(device.id, 0);
     device.createButton({ id: 'a', position: BUTTON_AT, size: 30, buttonIndex: 0 });
     device.createJoystick({ id: 'stick', position: STICK_AT, size: 60 });

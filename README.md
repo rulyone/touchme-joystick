@@ -187,11 +187,16 @@ createJoystick(options)              // Create visual joystick
   size: 60,                          // Size in world units
   id: 'unique-id',                   // Required unique ID
   buttonIndex: 0,                    // Usage of StandardMapping values is encouraged for Physical Gamepad support
-  label: 'A',                        // Button label
+  label: 'A',                        // Button label. By default its short name (A, LB...), '' for none
+  labelColor: 0xffffff,              // Color of the label (hex or string)
   color: 0xff0000,                   // Color (hex or string)
-  activeColor: 0xff5959,             // Color while pressed, a lighter shade of color by default
+  activeColor: 0xff5959,             // Only buttons: color while pressed, a lighter shade of color by default
+  knobColor: 0xffffff,               // Only joysticks: color of the knob, same as color by default
+  opacity: 0.7,                      // From 0 (invisible) to 1 (solid)
 }
 ```
+
+> **Changed:** joysticks used to ignore `color` and were always grey. Without a `color` they still are.
 
 ## Standard Mapping
 
@@ -227,6 +232,8 @@ import { ThreeJSRenderer3D } from './touchme-joystick/src/input/renderers/ThreeJ
 const renderer = new ThreeJSRenderer3D(scene, camera, webglRenderer);
 ```
 
+> **Changed:** the Three.js renderers used to ignore `label`, now they draw it. If you put your own text or icons on the buttons, use `label: ''`. Buttons without a `label` used to say A on a canvas, whatever their `buttonIndex`.
+
 The Three.js renderers place controls on the Z=0 plane and work with orthographic and perspective cameras.
 
 If you extend `AbstractRenderer` and y grows downwards in your world (like in a canvas), set `this.yDown = true` in the constructor.
@@ -243,10 +250,51 @@ const joystick = device.createJoystick({
   floating: true,
   // Optional: where it reacts to touches, in fractions of the canvas. By default the left half
   // for the left stick and the right half for the right stick
-  area: { left: 0, right: 0.5, top: 0.3, bottom: 1 }
+  area: { left: 0, right: 0.5, top: 0.3, bottom: 1 },
+  hideUntilTouched: true  // Optional: only show it while a thumb holds it, false by default
 });
 ```
 Buttons inside the area go first, so they still work.
+
+### Sharp Controls on Phones
+A canvas looks blurry on high-resolution screens unless it has more pixels than its size on the page. `setSize()` takes care of that:
+```javascript
+const resize = () => {
+  renderer.setSize(window.innerWidth, window.innerHeight); // instead of canvas.width and canvas.height
+  joystick.position = { x: 90, y: window.innerHeight - 90 };
+};
+resize();
+window.addEventListener('resize', resize);
+```
+Positions, sizes and `thumbRadius` are then in page pixels, the same on every screen. Use the width and height you passed to place controls, `canvas.width` is bigger.
+
+An optional third parameter sets the pixel ratio, `window.devicePixelRatio` by default. With `CompositeCanvasRenderer` the canvas id goes first: `renderer.setSize('player1', width, height)`.
+
+For Three.js, use `setPixelRatio()` of your `WebGLRenderer`.
+
+### Sliding Over Buttons
+A finger presses the buttons it slides over, unless it's holding a joystick. To let the thumb on the joystick press them too:
+```javascript
+const device = inputManager.createOnScreenDevice({
+  renderer: renderer,
+  stickPressesButtons: true  // false by default
+});
+```
+
+> **Changed:** a thumb holding a joystick used to press buttons. If your game was built around that, use `stickPressesButtons: true`.
+
+### Deadzone
+Sticks ignore movements smaller than the deadzone, `0.1` by default. From there they grow smoothly from 0, in the exact direction of the thumb.
+```javascript
+const joystick = device.createJoystick({ id: 'joystick', position: { x: 100, y: 300 }, size: 60, deadzone: 0.05 });
+
+// Worn gamepads may need a bigger one
+inputManager.on('gamepadconnected', (e) => {
+  e.device.deadzone = 0.2;
+});
+```
+
+> **Changed:** each axis used to have its own deadzone, so sticks jumped from 0 to `0.1` and almost straight directions became exactly straight. Values at full tilt are the same, smaller ones are now a bit lower. If your game needs exactly straight directions (eg: in a menu), compare `stick.x` and `stick.y` and use the biggest.
 
 ### Joystick Gate Shape
 ```javascript

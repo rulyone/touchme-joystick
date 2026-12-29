@@ -123,6 +123,96 @@ for (const [name, Renderer] of Object.entries(RENDERERS)) {
             assert.equal(scene.children.length, 0);
         });
 
+        describe('button labels', () => {
+            // Text is drawn on a canvas, 100 pixels per letter here
+            const drawn = [];
+            const createLabelled = (options) => {
+                drawn.length = 0;
+                globalThis.document = {
+                    createElement: () => ({
+                        getContext: () => ({
+                            measureText: (text) => ({ width: text.length * 100 }),
+                            fillRect() {},
+                            fillText: (text) => drawn.push(text)
+                        })
+                    })
+                };
+                const { scene, renderer } = setup(Renderer, orthographic(0, 0, 100));
+                const visual = renderer.createVisual('button', {
+                    position: { x: 40, y: 20 }, size: 10, color: 0xff0000, label: 'B', labelColor: '#00ff00', ...options
+                });
+                const box = () => {
+                    scene.updateMatrixWorld(true);
+                    return new THREE.Box3().setFromObject(visual.children[0]);
+                };
+                return { scene, renderer, visual, label: visual.children[0], box };
+            };
+
+            it('are drawn in their color', () => {
+                const { label } = createLabelled();
+                assert.deepEqual(drawn, ['B']);
+                assert.equal(label.material.color.getHex(), 0x00ff00);
+            });
+
+            it('are flat, centred and in front of the button', () => {
+                const { scene, visual, box } = createLabelled();
+                const { min, max } = box();
+                const center = box().getCenter(new THREE.Vector3());
+                assert.ok(Math.hypot(center.x - 40, center.y - 20) < 1e-6, `at ${center.x},${center.y}`);
+                assert.ok(max.z - min.z < 1e-6, 'faces the camera');
+                assert.ok(max.x - min.x > 1 && max.y - min.y > 1, 'is not seen from its side');
+
+                visual.remove(visual.children[0]);
+                scene.updateMatrixWorld(true);
+                assert.ok(min.z > new THREE.Box3().setFromObject(visual).max.z);
+            });
+
+            it('read from left to right, with the top up', () => {
+                const { label, box } = createLabelled();
+                box(); // updates the matrices
+                const direction = (x, y) => new THREE.Vector3(x, y, 0).transformDirection(label.matrixWorld);
+                assert.ok(direction(1, 0).x > 0.999);
+                assert.ok(direction(0, 1).y > 0.999);
+            });
+
+            it('are wider with more letters, and as tall', () => {
+                const size = ({ box }) => box().getSize(new THREE.Vector3());
+                const [short, long] = [size(createLabelled()), size(createLabelled({ label: 'JUMP' }))];
+                assert.ok(long.x > short.x * 2);
+                assert.equal(long.y.toFixed(6), short.y.toFixed(6));
+            });
+
+            it('follow the size of the button, and stay in front', () => {
+                const { renderer, visual, box } = createLabelled();
+                const before = box().getSize(new THREE.Vector3());
+                renderer.updateVisual(visual, { size: 30 });
+                const after = box().getSize(new THREE.Vector3());
+                assert.ok(Math.abs(after.x / before.x - 3) < 1e-6);
+
+                const { z } = box().min;
+                visual.geometry.computeBoundingBox();
+                const button = visual.geometry.boundingBox.clone().applyMatrix4(visual.matrixWorld);
+                assert.ok(z > button.max.z);
+            });
+
+            it('are left out when empty', () => {
+                assert.equal(createLabelled({ label: '' }).label, undefined);
+                assert.equal(createLabelled({ label: undefined }).label, undefined);
+                assert.deepEqual(drawn, []);
+            });
+
+            it('free their GPU resources', () => {
+                const { renderer, visual, label } = createLabelled();
+                const disposed = [];
+                for (const name of ['geometry', 'material']) {
+                    label[name].addEventListener('dispose', () => disposed.push(name));
+                }
+                label.material.alphaMap.addEventListener('dispose', () => disposed.push('texture'));
+                renderer.removeVisual(visual);
+                assert.deepEqual(disposed.sort(), ['geometry', 'material', 'texture']);
+            });
+        });
+
         it('applies black and z = 0', () => {
             const { renderer } = setup(Renderer, orthographic(0, 0, 100));
             const visual = renderer.createVisual('button', { position: { x: 0, y: 0, z: 5 }, size: 10, color: 0xff0000 });

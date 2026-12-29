@@ -32,7 +32,8 @@
         const ctx = game.getContext('2d');
 
         const inputManager = new InputManager();
-        const device = inputManager.createOnScreenDevice({ renderer: new Canvas2DRenderer(controls) });
+        const renderer = new Canvas2DRenderer(controls);
+        const device = inputManager.createOnScreenDevice({ renderer });
         inputManager.assignDeviceToPlayer(device.id, 0);
 
         // The left stick reacts to the left half of the canvas, the right stick to the right half
@@ -80,10 +81,9 @@
         const resize = () => {
             const width = window.innerWidth;
             const height = window.innerHeight;
-            for (const canvas of [game, controls]) {
-                canvas.width = width;
-                canvas.height = height;
-            }
+            game.width = width;
+            game.height = height;
+            renderer.setSize(width, height); // sharp on high-resolution screens
             // Only the resting positions, the areas follow the canvas on their own
             moveStick.position = { x: 90, y: height - 90 };
             aimStick.position = { x: width - 90, y: height - 90 };

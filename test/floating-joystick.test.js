@@ -112,6 +112,16 @@ describe('floating joystick', () => {
         assert.equal(stick.touchId, 2);
     });
 
+    it('does not press the buttons its thumb slides over', () => {
+        const { manager, device, touch } = setup();
+        device.createButton({ id: 'a', position: { x: 150, y: 100 }, size: 30, buttonIndex: 0 });
+        touch('touchstart', 1, 150, 200);
+        touch('touchmove', 1, 150, 100);
+        manager.update();
+        assert.equal(manager.isButtonPressed('A'), false);
+        assert.equal(manager.getStick('LEFT').y, -1); // y grows upwards in this renderer
+    });
+
     it('stays with its finger when another one lands in the area', () => {
         const { manager, touch, ring } = setup();
         touch('touchstart', 1, 150, 100);

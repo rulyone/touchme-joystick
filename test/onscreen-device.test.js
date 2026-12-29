@@ -77,6 +77,69 @@ describe('several fingers on one control', () => {
     });
 });
 
+describe('sliding a finger over a button', () => {
+    const NOWHERE = { x: 100, y: 300 };
+    const slide = (options, from) => {
+        const setup = createTouchSetup(options);
+        setup.touch('touchstart', 1, from);
+        setup.touch('touchmove', 1, BUTTON_AT);
+        setup.manager.update();
+        return setup;
+    };
+
+    it('does not press it with the thumb that holds a joystick', () => {
+        const { manager, events, touch } = slide({}, STICK_AT);
+        assert.equal(manager.isButtonPressed('A'), false);
+        assert.equal(manager.getStick('LEFT').x, -1); // the stick still follows the thumb
+
+        touch('touchend', 1, BUTTON_AT);
+        manager.update();
+        assert.deepEqual(events, []);
+    });
+
+    it('does not press it with the mouse that holds a joystick', () => {
+        const { manager, canvas, mouse } = createTouchSetup();
+        mouse(canvas, 'mousedown', STICK_AT);
+        mouse(document, 'mousemove', BUTTON_AT);
+        manager.update();
+        assert.equal(manager.isButtonPressed('A'), false);
+    });
+
+    it('presses it with stickPressesButtons', () => {
+        const { manager, touch } = slide({ stickPressesButtons: true }, STICK_AT);
+        assert.equal(manager.isButtonPressed('A'), true);
+        assert.equal(manager.getStick('LEFT').x, -1);
+
+        touch('touchmove', 1, STICK_AT);
+        manager.update();
+        assert.equal(manager.isButtonPressed('A'), false);
+    });
+
+    it('presses it when the finger comes from an empty spot', () => {
+        assert.equal(slide({}, NOWHERE).manager.isButtonPressed('A'), true);
+    });
+
+    it('presses it when the finger comes from another button', () => {
+        const { manager, device, touch } = createTouchSetup();
+        device.createButton({ id: 'b', position: NOWHERE, size: 30, buttonIndex: 1 });
+        touch('touchstart', 1, NOWHERE);
+        manager.update();
+        touch('touchmove', 1, BUTTON_AT);
+        manager.update();
+        assert.equal(manager.isButtonPressed('A'), true);
+        assert.equal(manager.isButtonPressed('B'), false);
+    });
+
+    it('presses it with a second finger while the first holds the joystick', () => {
+        const { manager, touch } = createTouchSetup();
+        touch('touchstart', 1, STICK_AT);
+        touch('touchstart', 2, STICK_AT); // lands on the stick too, but doesn't hold it
+        touch('touchmove', 2, BUTTON_AT);
+        manager.update();
+        assert.equal(manager.isButtonPressed('A'), true);
+    });
+});
+
 describe('touches whose end event never arrived', () => {
     it('frees the control when that finger is no longer on screen', () => {
         const { manager, touch } = createTouchSetup();

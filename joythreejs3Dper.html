@@ -144,6 +144,7 @@
         uiScene.add(uiDirectionalLight);
         
         const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setPixelRatio(window.devicePixelRatio); // sharp on high-resolution screens
         renderer.setSize(window.innerWidth - 40, 400);
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;

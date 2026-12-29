@@ -17,6 +17,7 @@ export class CompositeCanvasRenderer extends AbstractRenderer {
         this.canvases.set(id, {
             canvas,
             ctx: canvas.getContext('2d'),
+            pixelRatio: 1, // canvas pixels per world unit, set by setSize()
             bounds: {
                 left: rect.left,
                 top: rect.top,
@@ -24,6 +25,22 @@ export class CompositeCanvasRenderer extends AbstractRenderer {
                 bottom: rect.bottom
             }
         });
+    }
+    
+    // Size of a canvas on the page. It gets enough pixels to look sharp on the screen, while
+    // positions and sizes of controls are in page pixels. Use it instead of canvas.width and height
+    setSize(canvasId, width, height, pixelRatio = window.devicePixelRatio || 1) {
+        const data = this.canvases.get(canvasId);
+        if (!data) {
+            throw new Error(`No canvas with id "${canvasId}"`);
+        }
+
+        data.pixelRatio = pixelRatio;
+        data.canvas.width = Math.round(width * pixelRatio);
+        data.canvas.height = Math.round(height * pixelRatio);
+        data.canvas.style.width = `${width}px`;
+        data.canvas.style.height = `${height}px`;
+        this.render(); // resizing a canvas clears it
     }
     
     setActiveCanvas(canvasId) {
@@ -37,17 +54,18 @@ export class CompositeCanvasRenderer extends AbstractRenderer {
             if (screenX >= rect.left && screenX <= rect.right &&
                 screenY >= rect.top && screenY <= rect.bottom) {
                 
-                const scaleX = data.canvas.width / rect.width;
-                const scaleY = data.canvas.height / rect.height;
-                
-                return {
-                    x: (screenX - rect.left) * scaleX,
-                    y: (screenY - rect.top) * scaleY,
-                    canvasId: id  // ADD THIS - return which canvas was hit
-                };
+                return { ...this._toCanvasPosition(data, screenX, screenY), canvasId: id };
             }
         }
         return { x: screenX, y: screenY, canvasId: null };
+    }
+
+    _toCanvasPosition({ canvas, pixelRatio }, screenX, screenY) {
+        const rect = this._getContentRect(canvas);
+        return {
+            x: (screenX - rect.left) * canvas.width / rect.width / pixelRatio,
+            y: (screenY - rect.top) * canvas.height / rect.height / pixelRatio
+        };
     }
 
     screenToWorldForCanvas(canvasId, screenX, screenY) {
@@ -57,12 +75,8 @@ export class CompositeCanvasRenderer extends AbstractRenderer {
         }
 
         const rect = data.canvas.getBoundingClientRect();
-        const scaleX = data.canvas.width / rect.width;
-        const scaleY = data.canvas.height / rect.height;
-
         return {
-            x: (screenX - rect.left) * scaleX,
-            y: (screenY - rect.top) * scaleY,
+            ...this._toCanvasPosition(data, screenX, screenY),
             canvasId,
             withinBounds:
                 screenX >= rect.left && screenX <= rect.right &&
@@ -156,15 +170,16 @@ export class CompositeCanvasRenderer extends AbstractRenderer {
             const canvasId = this.visualToCanvas.get(visual.id);
             const canvasData = this.canvases.get(canvasId);
             
-            if (!canvasData) continue;
+            if (!canvasData || visual.visible === false) continue;
             
             // No coordinate adjustment needed - just render as-is
-            this._renderVisual(canvasData.ctx, visual);
+            this._renderVisual(canvasData, visual);
         }
     }
     
-    _renderVisual(ctx, visual) {
+    _renderVisual({ ctx, pixelRatio }, visual) {
         ctx.save();
+        ctx.scale(pixelRatio, pixelRatio);
         
         switch(visual.type) {
             case 'button':

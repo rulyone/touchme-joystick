@@ -19,6 +19,8 @@ export class OnScreenDevice extends InputDevice {
         // If you want to have a squared stick, use 1.414
         // Other values can give some weird behaviors, up to you how to manage this
         this.stickGateFactor = options.stickGateFactor ?? 1.1;
+        // Whether a thumb that holds a joystick also presses the buttons it slides over
+        this.stickPressesButtons = options.stickPressesButtons ?? false;
         
         // Initialize standard gamepad layout
         this.axes = [0, 0, 0, 0];
@@ -283,6 +285,11 @@ export class OnScreenDevice extends InputDevice {
 
             const normalizedRadius = this._normalizeRadius(touch);
 
+            // A second finger can land on a held joystick, but only the one that grabbed it holds it
+            const holdsStick = touchData.controls.some(control =>
+                control.type === 'joystick' && control.touchId === touch.identifier);
+            const canEnterButtons = this.stickPressesButtons || !holdsStick;
+
             // Check all controls for touch overlap
             for (const control of this.controls.values()) {
                 const isCurrentlyTouched = touchData.controls.includes(control);
@@ -291,8 +298,10 @@ export class OnScreenDevice extends InputDevice {
                 if (control.type === 'button') {
                     if (!isCurrentlyTouched && isNowTouched) {
                         // New button entered
-                        control.handleTouchStart(touch, screenX, screenY);
-                        touchData.controls.push(control);
+                        if (canEnterButtons) {
+                            control.handleTouchStart(touch, screenX, screenY);
+                            touchData.controls.push(control);
+                        }
                     } else if (isCurrentlyTouched && !isNowTouched) {
                         // Button exited
                         control.handleTouchEnd(touch);

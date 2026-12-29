@@ -1,4 +1,12 @@
 import { VisualControl } from './VisualControl.js';
+import { StandardMapping } from '../core/StandardMapping.js';
+
+// Name of a button if it's short enough to fit in it, like A or LB but not START
+function getDefaultLabel(buttonIndex) {
+    const names = Object.keys(StandardMapping.buttons);
+    const name = names.find(name => StandardMapping.buttons[name] === buttonIndex);
+    return name?.length <= 2 ? name : '';
+}
 
 // 35% closer to white. Returns colors other than hex numbers and hex strings as they are
 function lighten(color) {
@@ -23,7 +31,7 @@ export class ButtonVisualControl extends VisualControl {
         super({ ...options, type: 'button' });
 
         this.buttonIndex = options.buttonIndex ?? 0;
-        this.label = options.label ?? 'A';
+        this.label = options.label ?? getDefaultLabel(this.buttonIndex);
         this.color = options.color ?? 0x4444ff;
         this.activeColor = options.activeColor ?? lighten(this.color);
         this.labelColor = options.labelColor ?? '#ffffff';

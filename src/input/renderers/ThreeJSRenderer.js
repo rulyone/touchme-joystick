@@ -2,6 +2,7 @@ import { AbstractRenderer } from "./AbstractRenderer.js";
 import * as THREE from 'three';
 
 const SEGMENTS = 32;
+const LABEL_PIXELS = 256; // font size in the texture of a label
 
 // Draws flat controls on the Z=0 plane of a scene. Works with any orthographic or perspective camera
 export class ThreeJSRenderer extends AbstractRenderer {
@@ -16,7 +17,7 @@ export class ThreeJSRenderer extends AbstractRenderer {
     
     // Point of the Z=0 plane under a screen position, or null if there is none
     screenToWorld(screenX, screenY) {
-        const rect = this.renderer.domElement.getBoundingClientRect();
+        const rect = this._getContentRect(this.renderer.domElement);
         
         // Convert to normalized device coordinates (-1 to +1)
         this._pointer.set(
@@ -55,7 +56,14 @@ export class ThreeJSRenderer extends AbstractRenderer {
         
         const mesh = new THREE.Mesh(geometry, this._createMaterial(type, options));
         mesh.position.set(options.position.x, options.position.y, options.position.z || 0);
+        mesh.visible = options.visible ?? true;
         mesh.userData.visualType = type;
+        if (type === 'button' && options.label) {
+            const label = this._createLabel(options.label, options.labelColor ?? 0xffffff, mesh.material.opacity);
+            this._placeLabel(label, options.size);
+            mesh.userData.label = label;
+            mesh.add(label);
+        }
         this.scene.add(mesh);
         return mesh;
     }
@@ -87,6 +95,42 @@ export class ThreeJSRenderer extends AbstractRenderer {
         });
     }
     
+    // A plane with the text, for a button with a radius of 1
+    _createLabel(text, color, opacity) {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        const font = `bold ${LABEL_PIXELS}px Arial`;
+        ctx.font = font;
+        canvas.width = Math.ceil(ctx.measureText(text).width + LABEL_PIXELS * 0.2);
+        canvas.height = LABEL_PIXELS * 1.5;
+        
+        // White is where the text goes, the material has the color
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = font; // resizing the canvas resets it
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+        
+        return new THREE.Mesh(
+            new THREE.PlaneGeometry(canvas.width / LABEL_PIXELS, canvas.height / LABEL_PIXELS),
+            new THREE.MeshBasicMaterial({
+                color: new THREE.Color(color),
+                alphaMap: new THREE.CanvasTexture(canvas),
+                transparent: true,
+                opacity,
+                depthWrite: false // or its empty parts would hide what's behind
+            })
+        );
+    }
+    
+    // Right in front of a button of the given size
+    _placeLabel(label, size) {
+        label.scale.setScalar(size);
+        label.position.z = size * 0.01;
+    }
+    
     updateVisual(visual, properties) {
         if (!visual) return;
         
@@ -98,6 +142,14 @@ export class ThreeJSRenderer extends AbstractRenderer {
         if (geometry) {
             visual.geometry.dispose();
             visual.geometry = geometry;
+            
+            if (visual.userData.label) {
+                this._placeLabel(visual.userData.label, properties.size);
+            }
+        }
+        
+        if (properties.visible !== undefined) {
+            visual.visible = properties.visible;
         }
         
         if (properties.scale !== undefined) {
@@ -123,5 +175,12 @@ export class ThreeJSRenderer extends AbstractRenderer {
         this.scene.remove(visual);
         visual.geometry?.dispose();
         visual.material?.dispose();
+        
+        const label = visual.userData.label;
+        if (label) {
+            label.geometry.dispose();
+            label.material.alphaMap.dispose();
+            label.material.dispose();
+        }
     }
 }
