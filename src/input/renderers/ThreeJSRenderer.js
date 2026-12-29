@@ -60,6 +60,7 @@ export class ThreeJSRenderer extends AbstractRenderer {
         mesh.visible = options.visible ?? true;
         mesh.userData.visualType = type;
         mesh.userData.direction = options.direction; // of the arm of a D-pad
+        mesh.userData.sizes = options.sizes; // of every arm of the D-pad
         if (type === 'button' && options.label) {
             const label = this._createLabel(options.label, options.labelColor ?? 0xffffff, mesh.material.opacity);
             this._placeLabel(label, options.size);
@@ -71,7 +72,7 @@ export class ThreeJSRenderer extends AbstractRenderer {
     }
     
     // Returns null if the options don't include the size of the given type
-    _createGeometry(type, { size, innerRadius, outerRadius, radius, direction }) {
+    _createGeometry(type, { size, innerRadius, outerRadius, radius, direction, sizes }) {
         if (type === 'button' && size !== undefined) {
             return this._createButtonGeometry(size);
         }
@@ -83,7 +84,7 @@ export class ThreeJSRenderer extends AbstractRenderer {
         }
         if (type === 'dpad-arm' && size !== undefined) {
             const shape = new THREE.Shape();
-            traceDPadArm(shape, direction, 0, 0, size, this.yDown);
+            traceDPadArm(shape, { direction, sizes }, 0, 0, size, this.yDown);
             return this._createArmGeometry(shape, size);
         }
         return null;
@@ -154,8 +155,12 @@ export class ThreeJSRenderer extends AbstractRenderer {
             this._updateOpacity(visual.userData.label?.material, properties.opacity);
         }
         
-        const { visualType, direction } = visual.userData;
-        const geometry = this._createGeometry(visualType, { ...properties, direction });
+        if (properties.sizes !== undefined) {
+            visual.userData.sizes = properties.sizes;
+        }
+        
+        const { visualType, direction, sizes } = visual.userData;
+        const geometry = this._createGeometry(visualType, { ...properties, direction, sizes });
         if (geometry) {
             visual.geometry.dispose();
             visual.geometry = geometry;

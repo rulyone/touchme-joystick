@@ -27,6 +27,9 @@ const button = device.createButton({
 button.color = '#00ff00';
 const dpad = device.createDPad({ id: 'dpad', position: { x: 100, y: 100 }, size: 60, activeColor: 0xffffff, diagonals: false, deadzone: 0.3 });
 dpad.diagonals = true;
+const jumps = device.createDPad({ id: 'jumps', position: { x: 0, y: 0 }, buttons: { left: 'DPAD_LEFT', right: 'DPAD_RIGHT', up: 'A', doubleUp: 17 }, sizes: { doubleUp: 1.4 }, multiTouch: true });
+jumps.sizes = { ...jumps.sizes, up: 1.2 };
+const jumpButton: number | undefined = jumps.buttons.doubleUp;
 for (const control of device.controls.values()) control.opacity = 0.5;
 dpad.visible = !device.visible;
 device.on('layoutchange', ({ layout }) => localStorage.setItem('controls', JSON.stringify(layout)));
@@ -101,5 +104,7 @@ device.createButton({ position: { x: 0, y: 0 } });
 device.createButton({ id: 'b', position: { x: 0, y: 0 }, floating: true });
 // @ts-expect-error a D-pad has its own buttons
 device.createDPad({ id: 'd', position: { x: 0, y: 0 }, buttonIndex: 12 });
+// @ts-expect-error D-pads have no such arrow
+device.createDPad({ id: 'd', position: { x: 0, y: 0 }, buttons: { jump: 17 } });
 // @ts-expect-error there is no such stick direction
 inputManager.createKeyboardDevice({ keys: { KeyF: 'LEFT_STICK_FORWARD' } });

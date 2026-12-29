@@ -38,7 +38,8 @@ export class AbstractRenderer {
     }
     
     // Visual methods (optional for renderers to implement).
-    // Types are button, joystick-base, joystick-knob and dpad-arm. A D-pad has an arm for each direction.
+    // Types are button, joystick-base, joystick-knob and dpad-arm. A D-pad has an arm for each direction,
+    // sizes has the relative size of all of them.
     // Don't draw a visual while its visible property is false
     createVisual(type, options) { return null; }
     updateVisual(visual, properties) { }

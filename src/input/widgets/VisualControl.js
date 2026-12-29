@@ -142,6 +142,11 @@ export class VisualControl extends EventEmitter {
         return this._getDistance(screenX, screenY) <= this.size + touchRadius;
     }
 
+    // How far it's drawn from its center to the left, right, up or down. Relative to the size
+    _getExtent(side) {
+        return 1;
+    }
+
     // From the center of the control, in world units. Infinity on another canvas
     _getDistance(screenX, screenY) {
         if (!this.renderer) return Infinity;
@@ -204,6 +209,10 @@ export class VisualControl extends EventEmitter {
                 // Only show touch input
                 return this.parentDevice?.buttons[buttonIndex]?.pressed ?? false;
         }
+    }
+
+    _isHeldBy(identifier) {
+        return this.touchId === identifier;
     }
 
     handleTouchStart(touch, screenX, screenY) {

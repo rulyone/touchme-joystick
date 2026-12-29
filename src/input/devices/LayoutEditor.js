@@ -5,11 +5,13 @@ const MIN_PINCH = 30; // pixels between two fingers, closer ones would resize to
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
-// Keep a control between two edges, in any order. In the middle if it doesn't fit
-function clampBetween(value, edge, otherEdge, radius) {
-    const min = Math.min(edge, otherEdge) + radius;
-    const max = Math.max(edge, otherEdge) - radius;
-    return min > max ? (edge + otherEdge) / 2 : clamp(value, min, max);
+// Keep a control between two edges, in any order, with some space to each. In the middle if it doesn't fit
+function clampBetween(value, edge, otherEdge, space, otherSpace) {
+    const direction = Math.sign(otherEdge - edge);
+    const first = edge + space * direction;
+    const last = otherEdge - otherSpace * direction;
+    if ((last - first) * direction < 0) return (first + last) / 2;
+    return clamp(value, Math.min(first, last), Math.max(first, last));
 }
 
 // Layouts are saved by games, so they can be old or broken
@@ -84,10 +86,10 @@ export class LayoutEditor {
     }
 
     _keepInside(control, edges, scale, { x, y }) {
-        const radius = control._ownSize * scale;
+        const getSpace = (side) => control._getExtent(side) * control._ownSize * scale;
         return {
-            x: clampBetween(x, edges.left, edges.right, radius),
-            y: clampBetween(y, edges.top, edges.bottom, radius)
+            x: clampBetween(x, edges.left, edges.right, getSpace('left'), getSpace('right')),
+            y: clampBetween(y, edges.top, edges.bottom, getSpace('up'), getSpace('down'))
         };
     }
 
