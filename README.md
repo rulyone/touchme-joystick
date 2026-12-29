@@ -248,6 +248,17 @@ const joystick = device.createJoystick({
 ```
 Buttons inside the area go first, so they still work.
 
+### Sliding Over Buttons
+A finger presses the buttons it slides over, unless it's holding a joystick. To let the thumb on the joystick press them too:
+```javascript
+const device = inputManager.createOnScreenDevice({
+  renderer: renderer,
+  stickPressesButtons: true  // false by default
+});
+```
+
+> **Changed:** a thumb holding a joystick used to press buttons. If your game was built around that, use `stickPressesButtons: true`.
+
 ### Joystick Gate Shape
 ```javascript
 // Configure joystick response curve
