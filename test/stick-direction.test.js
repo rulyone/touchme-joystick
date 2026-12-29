@@ -1,26 +1,13 @@
 import { describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createManager, createRenderer, createGamepadSetup } from './helpers/env.js';
+import { createCanvas, createManager, createRenderer, createGamepadSetup } from './helpers/env.js';
 import { Canvas2DRenderer } from '../src/input/renderers/Canvas2DRenderer.js';
 import { CompositeCanvasRenderer } from '../src/input/renderers/CompositeCanvasRenderer.js';
 import { ThreeJSRenderer } from '../src/input/renderers/ThreeJSRenderer.js';
 
 mock.method(console, 'log', () => {}); // InputManager logs gamepad connections
 globalThis.requestAnimationFrame = () => {};
-
-const SIZE = 400;
-
-function createCanvas() {
-    const canvas = new EventTarget();
-    const context = new Proxy({}, { get: () => () => {}, set: () => true });
-    return Object.assign(canvas, {
-        width: SIZE,
-        height: SIZE,
-        getContext: () => context,
-        getBoundingClientRect: () => ({ left: 0, top: 0, right: SIZE, bottom: SIZE, width: SIZE, height: SIZE })
-    });
-}
 
 // Each setup puts the stick in the middle of a 400x400 screen
 const SETUPS = {

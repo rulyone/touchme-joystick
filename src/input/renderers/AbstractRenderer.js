@@ -15,6 +15,11 @@ export class AbstractRenderer {
         throw new Error('getCanvas must be implemented by subclass');
     }
     
+    // Canvas a visual is drawn on, for renderers with more than one
+    getCanvasForVisual(visual) {
+        return this.getCanvas();
+    }
+    
     // Visual methods (optional for renderers to implement)
     createVisual(type, options) { return null; }
     updateVisual(visual, properties) { }

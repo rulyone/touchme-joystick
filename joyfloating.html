@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8">
+    <title>Floating Joysticks Demo</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #f0f0f0; user-select: none; -webkit-user-select: none; }
+        canvas { position: fixed; top: 0; left: 0; touch-action: none; }
+        #info {
+            position: fixed;
+            top: 10px;
+            width: 100%;
+            text-align: center;
+            font-family: Arial, sans-serif;
+            font-size: 13px;
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">Touch anywhere on the left to move, anywhere on the right to aim and shoot. Hold A to go faster.</div>
+    <canvas id="game"></canvas>
+    <canvas id="controls"></canvas>
+
+    <script type="module">
+        import { InputManager, StandardMapping } from './src/input/core/InputManager.js';
+        import { Canvas2DRenderer } from './src/input/renderers/Canvas2DRenderer.js';
+
+        const game = document.getElementById('game');
+        const controls = document.getElementById('controls');
+        const ctx = game.getContext('2d');
+
+        const inputManager = new InputManager();
+        const device = inputManager.createOnScreenDevice({ renderer: new Canvas2DRenderer(controls) });
+        inputManager.assignDeviceToPlayer(device.id, 0);
+
+        // The left stick reacts to the left half of the canvas, the right stick to the right half
+        const moveStick = device.createJoystick({
+            id: 'move',
+            position: { x: 0, y: 0 }, // set in resize()
+            size: 60,
+            floating: true
+        });
+
+        const aimStick = device.createJoystick({
+            id: 'aim',
+            position: { x: 0, y: 0 },
+            size: 60,
+            floating: true,
+            axisX: StandardMapping.axes.RIGHT_STICK_X,
+            axisY: StandardMapping.axes.RIGHT_STICK_Y
+        });
+
+        // Buttons inside the area of a floating joystick go first
+        const buttonA = device.createButton({
+            id: 'buttonA',
+            position: { x: 0, y: 0 },
+            size: 30,
+            buttonIndex: StandardMapping.buttons.A,
+            label: 'A',
+            color: '#ff4444'
+        });
+
+        const player = { x: window.innerWidth / 2, y: window.innerHeight / 2, angle: 0 };
+        let shots = [];
+        let nextShot = 0;
+
+        const resize = () => {
+            const width = window.innerWidth;
+            const height = window.innerHeight;
+            for (const canvas of [game, controls]) {
+                canvas.width = width;
+                canvas.height = height;
+            }
+            // Only the resting positions, the areas follow the canvas on their own
+            moveStick.position = { x: 90, y: height - 90 };
+            aimStick.position = { x: width - 90, y: height - 90 };
+            buttonA.position = { x: width - 50, y: height - 220 };
+        };
+
+        let lastTime = performance.now();
+
+        function update(now) {
+            requestAnimationFrame(update);
+            const deltaTime = Math.max(0, Math.min((now - lastTime) / 1000, 0.1));
+            lastTime = now;
+
+            inputManager.update();
+
+            // Up is +1 on the sticks, but y grows downwards on a canvas
+            const move = inputManager.getStick('LEFT');
+            const speed = inputManager.isButtonPressed('A') ? 500 : 250;
+            player.x = Math.max(15, Math.min(game.width - 15, player.x + move.x * speed * deltaTime));
+            player.y = Math.max(15, Math.min(game.height - 15, player.y - move.y * speed * deltaTime));
+
+            const aim = inputManager.getStick('RIGHT');
+            if (Math.hypot(aim.x, aim.y) > 0.3) {
+                player.angle = Math.atan2(-aim.y, aim.x);
+                if (now >= nextShot) {
+                    nextShot = now + 150;
+                    shots.push({ x: player.x, y: player.y, angle: player.angle });
+                }
+            }
+
+            for (const shot of shots) {
+                shot.x += Math.cos(shot.angle) * 600 * deltaTime;
+                shot.y += Math.sin(shot.angle) * 600 * deltaTime;
+            }
+            shots = shots.filter(({ x, y }) => x > 0 && x < game.width && y > 0 && y < game.height);
+
+            ctx.clearRect(0, 0, game.width, game.height);
+            ctx.fillStyle = '#ff8800';
+            for (const { x, y } of shots) {
+                ctx.beginPath();
+                ctx.arc(x, y, 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.save();
+            ctx.translate(player.x, player.y);
+            ctx.rotate(player.angle);
+            ctx.fillStyle = '#2266cc';
+            ctx.beginPath();
+            ctx.moveTo(20, 0);
+            ctx.lineTo(-12, 13);
+            ctx.lineTo(-12, -13);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        resize();
+        window.addEventListener('resize', resize);
+        requestAnimationFrame(update);
+    </script>
+</body>
+</html>

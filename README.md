@@ -12,7 +12,7 @@ Here's a Demo using ThreeJS using 2 cameras, a Perspective camera to show the wo
 
 You can view the source code of the Demo at [joythreejs3Dper.html](joythreejs3Dper.html)
 
-You also have other Demos in joycanvasmin.html (supports multiplayer), joythreejsmin.html (only using an Ortographic camera) and joythreejs3Dmin.html (if you are only interested in the pieces that creates a touch joystick)
+You also have other Demos in [joyfloating.html](joyfloating.html) (floating joysticks to move and aim), joycanvasmin.html (supports multiplayer), joythreejsmin.html (only using an Ortographic camera) and joythreejs3Dmin.html (if you are only interested in the pieces that creates a touch joystick)
 
 <img src="demo_custom_layout.png?raw=true" width="20%" alt="Custom layout demo">
 
@@ -189,6 +189,21 @@ The Three.js renderers place controls on the Z=0 plane and work with orthographi
 If you extend `AbstractRenderer` and y grows downwards in your world (like in a canvas), set `this.yDown = true` in the constructor.
 
 ## Advanced
+
+### Floating Joystick
+```javascript
+// Comes to the thumb instead of making the player look for it
+const joystick = device.createJoystick({
+  id: 'joystick',
+  position: { x: 100, y: 300 },  // where it rests when nobody touches it
+  size: 60,
+  floating: true,
+  // Optional: where it reacts to touches, in fractions of the canvas. By default the left half
+  // for the left stick and the right half for the right stick
+  area: { left: 0, right: 0.5, top: 0.3, bottom: 1 }
+});
+```
+Buttons inside the area go first, so they still work.
 
 ### Joystick Gate Shape
 ```javascript

@@ -229,9 +229,20 @@ export class OnScreenDevice extends InputDevice {
             const touchedControls = [];
 
             for (const control of this.controls.values()) {
-                if (control.containsPoint(screenX, screenY, normalizedRadius.x, normalizedRadius.y)) {
+                if (!control.floating && control.containsPoint(screenX, screenY, normalizedRadius.x, normalizedRadius.y)) {
                     control.handleTouchStart(touch, screenX, screenY);
                     touchedControls.push(control);
+                }
+            }
+
+            // Floating joysticks cover a big area, so they only get touches nothing else wants
+            if (touchedControls.length === 0) {
+                for (const control of this.controls.values()) {
+                    if (control.floating && control.touchId === null && control.containsPoint(screenX, screenY)) {
+                        control.handleTouchStart(touch, screenX, screenY);
+                        touchedControls.push(control);
+                        break;
+                    }
                 }
             }
 

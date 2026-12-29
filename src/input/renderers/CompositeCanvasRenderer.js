@@ -78,6 +78,10 @@ export class CompositeCanvasRenderer extends AbstractRenderer {
         return this.canvases.values().next().value?.canvas;
     }
 
+    getCanvasForVisual(visual) {
+        return this.canvases.get(this.visualToCanvas.get(visual?.id))?.canvas ?? this.getCanvas();
+    }
+
     getAllCanvases() {
         return Array.from(this.canvases.values()).map(data => data.canvas);
     }

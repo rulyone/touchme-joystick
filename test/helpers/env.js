@@ -34,21 +34,32 @@ function recordEvents(manager) {
     return events;
 }
 
+// A 400x400 canvas at the top left of the page.
+export function createCanvas({ left = 0, top = 0 } = {}) {
+    const context = new Proxy({}, { get: () => () => {}, set: () => true });
+    return Object.assign(new EventTarget(), {
+        width: 400,
+        height: 400,
+        getContext: () => context,
+        getBoundingClientRect: () => ({ left, top, right: left + 400, bottom: top + 400, width: 400, height: 400 })
+    });
+}
+
 // A renderer whose screen and world coordinates match, and that keeps track of its visuals.
 export function createRenderer() {
-    const canvas = new EventTarget();
+    const canvas = createCanvas();
     const visuals = new Set();
     return {
         canvas,
         visuals,
         getCanvas: () => canvas,
         screenToWorld: (x, y) => ({ x, y }),
-        createVisual: (type) => {
-            const visual = { type };
+        createVisual: (type, { position }) => {
+            const visual = { type, position };
             visuals.add(visual);
             return visual;
         },
-        updateVisual() {},
+        updateVisual: (visual, properties) => Object.assign(visual, properties),
         removeVisual: (visual) => visuals.delete(visual)
     };
 }
