@@ -1,5 +1,9 @@
 import { VisualControl } from "./VisualControl.js";
 import { applyDeadzone } from "../core/Deadzone.js";
+import { Slice } from "../core/Slice.js";
+import { parseButtons } from "../core/StandardMapping.js";
+
+const ACTIONS = ['up', 'down', 'left', 'right', 'tap'];
 
 // Joystick Control
 export class JoystickVisualControl extends VisualControl {
@@ -28,6 +32,11 @@ export class JoystickVisualControl extends VisualControl {
         this.hideUntilTouched = this.floating && (options.hideUntilTouched ?? false);
         // Get dragged along by a thumb that goes further than the knob can
         this.followThumb = options.followThumb ?? false;
+        // Buttons that slices and taps press: up, down, left, right and tap -> button index
+        this.buttons = parseButtons(options.buttons ?? {}, ACTIONS, 'joystick');
+        // How far a thumb goes before it's a slice, in pixels of the page. Less than that is a tap
+        this.sliceDistance = options.sliceDistance ?? 16;
+        this._slice = null; // of the finger that holds it
         this._isMirrored = false;
         this._heldCenter = null; // where the joystick is while it's held, if that's not its position
 
@@ -122,7 +131,7 @@ export class JoystickVisualControl extends VisualControl {
             && y >= this.area.top && y <= this.area.bottom;
     }
 
-    handleTouchStart(touch, screenX, screenY) {
+    handleTouchStart(touch, screenX, screenY, time) {
         // The stick belongs to the finger that grabbed it until that finger lifts
         if (this.touchId !== null) return;
 
@@ -139,6 +148,7 @@ export class JoystickVisualControl extends VisualControl {
 
         this.touchId = touch.identifier;
         this._activeCanvasId = expectedCanvasId || worldPos.canvasId || null;
+        this._slice = new Slice(screenX, screenY, time, this.sliceDistance);
 
         if (this.floating) {
             this._heldCenter = { ...this._position, x: worldPos.x, y: worldPos.y };
@@ -149,15 +159,27 @@ export class JoystickVisualControl extends VisualControl {
         // Thumbs also reach the stick from outside of the ring, it stays centered until they move
         const offset = this._getOffset(worldPos);
         if (Math.hypot(offset.x, offset.y) <= this.size) {
-            this._setValueFromOffset(offset);
+            this._setValueFromOffset(offset, time);
         }
 
         this.isActive = true;
     }
 
-    handleTouchMove(touch, screenX, screenY) {
+    handleTouchMove(touch, screenX, screenY, time) {
         if (this.touchId !== touch.identifier) return;
 
+        this._tiltTowards(screenX, screenY, time);
+
+        // The game can release the joystick while it hears about the change
+        const sliceTime = this._slice?.move(screenX, screenY, time) ?? null;
+        if (sliceTime !== null) {
+            const { direction } = this._slice;
+            this._press(direction);
+            this.emit('slice', { direction, time: sliceTime });
+        }
+    }
+
+    _tiltTowards(screenX, screenY, time) {
         const targetCanvasId = this._activeCanvasId || this.renderer?.visualToCanvas?.get(this.baseVisual?.id);
         const worldPos = this._getWorldPosition(screenX, screenY, targetCanvasId);
 
@@ -168,7 +190,7 @@ export class JoystickVisualControl extends VisualControl {
         if (this.followThumb) {
             this._follow(worldPos);
         }
-        this._setValueFromOffset(this._getOffset(worldPos));
+        this._setValueFromOffset(this._getOffset(worldPos), time);
     }
 
     // Move just enough to have the thumb at full tilt, so it can turn around right away
@@ -187,7 +209,19 @@ export class JoystickVisualControl extends VisualControl {
         this._updateBasePosition();
     }
 
-    _setValueFromOffset({ x: offsetX, y: offsetY }) {
+    _press(action) {
+        if (action in this.buttons) {
+            this.emit('press', { buttonIndex: this.buttons[action], touchId: this.touchId });
+        }
+    }
+
+    _release(action) {
+        if (action in this.buttons) {
+            this.emit('release', { buttonIndex: this.buttons[action] });
+        }
+    }
+
+    _setValueFromOffset({ x: offsetX, y: offsetY }, time) {
         const maxDist = this.size * 0.7;
         
         // Start with circular coordinates, 1 is as far as the knob goes
@@ -215,12 +249,18 @@ export class JoystickVisualControl extends VisualControl {
             axisX: this.axisX,
             axisY: this.axisY,
             x: this.currentValue.x,
-            y: this.currentValue.y
+            y: this.currentValue.y,
+            time
         });
     }
 
-    handleTouchEnd(touch) {
+    // Without a liftTime the player didn't lift the thumb: the browser or the game took it away
+    handleTouchEnd(touch, liftTime) {
         if (this.touchId === touch.identifier) {
+            const { direction } = this._slice;
+            const canceled = liftTime === undefined;
+            const time = liftTime ?? performance.now();
+            this._slice = null;
             this.touchId = null;
             this.isActive = false;
             this.currentValue = { x: 0, y: 0 };
@@ -237,8 +277,17 @@ export class JoystickVisualControl extends VisualControl {
                 axisX: this.axisX,
                 axisY: this.axisY,
                 x: 0,
-                y: 0
+                y: 0,
+                time
             });
+
+            if (direction !== null) {
+                this._release(direction);
+            } else if (!canceled) {
+                this._press('tap');
+                this._release('tap');
+            }
+            this.emit('lift', { direction, canceled, time });
         }
     }
 

@@ -360,6 +360,46 @@ Buttons inside the area go first, so they still work.
 
 With `followThumb`, a thumb that slides past the joystick drags it along. Players can turn around right away, without going back to where they started. It works for joysticks that aren't floating too, they go back to their place when the thumb lifts.
 
+### Slices and Taps
+A joystick can also press buttons: one for a quick slice to each side, and another one for a tap. For games that move one step at a time:
+```javascript
+const joystick = device.createJoystick({
+  id: 'joystick',
+  position: { x: 100, y: 300 },
+  size: 60,
+  floating: true,     // Optional, like followThumb. Slices start where the thumb lands
+  followThumb: true,
+  buttons: {          // Optional: leave out the ones you don't need
+    up: 'DPAD_UP',
+    down: 'DPAD_DOWN',
+    left: 'DPAD_LEFT',
+    right: 'DPAD_RIGHT',
+    tap: 'A'
+  },
+  sliceDistance: 16   // Optional: how far a thumb goes before it's a slice, less than that is a tap
+});
+
+if (inputManager.isButtonJustPressed('DPAD_UP')) player.stepUp();
+```
+
+`sliceDistance` is in pixels of the page, for every renderer. It stays the same if the joystick gets bigger or smaller, and it can change at any time.
+
+Each touch is one slice or one tap. A slice is pressed as soon as the thumb goes far enough, until it lifts. A tap is pressed when the thumb lifts, before that it could still become a slice.
+
+Buttons wait for the next `inputManager.update()`. Games that need the exact moment, like the ones that follow music, can listen to the joystick:
+```javascript
+// When the thumb got to sliceDistance, worked out between two touch events
+joystick.on('slice', ({ direction, time }) => hop(direction, time));
+
+// It was a tap if there is no direction. Canceled: the player didn't lift it, eg: a phone call came in
+joystick.on('lift', ({ direction, canceled, time }) => {
+  if (!direction && !canceled) start(time);
+});
+```
+Times are in milliseconds, like `performance.now()`. These events don't need `buttons`.
+
+A joystick belongs to one thumb. To slice with both, create two with the same `area`: the second thumb gets the one that is free.
+
 ### Sharp Controls on Phones
 A canvas looks blurry on high-resolution screens unless it has more pixels than its size on the page. `setSize()` takes care of that:
 ```javascript
@@ -437,7 +477,7 @@ const device = inputManager.createOnScreenDevice({
 device.vibrateOnPress = false; // It can change at any time, eg: from the settings of your game
 ```
 
-It works for buttons and D-pads. Browsers that can't vibrate ignore it, like the ones on iPhones, and the others start after the first tap on the page.
+It works for buttons, D-pads, and the slices and taps of a joystick. Browsers that can't vibrate ignore it, like the ones on iPhones, and the others start after the first tap on the page.
 
 ### Deadzone
 Sticks ignore movements smaller than the deadzone, `0.1` by default. From there they grow smoothly from 0, in the exact direction of the thumb.

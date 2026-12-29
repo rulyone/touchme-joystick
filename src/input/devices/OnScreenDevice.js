@@ -194,7 +194,8 @@ export class OnScreenDevice extends InputDevice {
         this._handleTouchStart({ 
             preventDefault: () => e.preventDefault(), 
             changedTouches: [touch],
-            target: e.target
+            target: e.target,
+            timeStamp: e.timeStamp
         });
         
         // Add document-level listeners for mouse move and up
@@ -215,7 +216,8 @@ export class OnScreenDevice extends InputDevice {
         this._handleTouchMove({ 
             preventDefault: () => e.preventDefault(), 
             changedTouches: [touch],
-            target: e.target
+            target: e.target,
+            timeStamp: e.timeStamp
         });
     }
 
@@ -228,7 +230,8 @@ export class OnScreenDevice extends InputDevice {
         this._handleTouchEnd({ 
             preventDefault: () => e.preventDefault(), 
             changedTouches: [touch],
-            target: e.target
+            target: e.target,
+            timeStamp: e.timeStamp
         });
         
         // Remove document-level listeners
@@ -359,7 +362,7 @@ export class OnScreenDevice extends InputDevice {
 
             for (const control of available) {
                 if (!control.floating && control.containsPoint(screenX, screenY, this.thumbRadius, this.thumbRadius)) {
-                    control.handleTouchStart(touch, screenX, screenY);
+                    control.handleTouchStart(touch, screenX, screenY, event.timeStamp);
                     touchedControls.push(control);
                 }
             }
@@ -373,7 +376,7 @@ export class OnScreenDevice extends InputDevice {
                     candidates.sort((a, b) => a._getDistance(screenX, screenY) - b._getDistance(screenX, screenY));
                 }
                 if (candidates.length > 0) {
-                    candidates[0].handleTouchStart(touch, screenX, screenY);
+                    candidates[0].handleTouchStart(touch, screenX, screenY, event.timeStamp);
                     touchedControls.push(candidates[0]);
                 }
             }
@@ -429,7 +432,7 @@ export class OnScreenDevice extends InputDevice {
                     if (!isCurrentlyTouched && isNowTouched) {
                         // New button entered
                         if (canEnterButtons) {
-                            control.handleTouchStart(touch, screenX, screenY);
+                            control.handleTouchStart(touch, screenX, screenY, event.timeStamp);
                             touchData.controls.push(control);
                         }
                     } else if (isCurrentlyTouched && !isNowTouched) {
@@ -438,11 +441,11 @@ export class OnScreenDevice extends InputDevice {
                         touchData.controls = touchData.controls.filter(c => c !== control);
                     } else if (isCurrentlyTouched) {
                         // Still touching - update position
-                        control.handleTouchMove(touch, screenX, screenY);
+                        control.handleTouchMove(touch, screenX, screenY, event.timeStamp);
                     }
                 } else if (isCurrentlyTouched) {
                     // For non-buttons (joysticks and D-pads), maintain existing behavior
-                    control.handleTouchMove(touch, screenX, screenY);
+                    control.handleTouchMove(touch, screenX, screenY, event.timeStamp);
                 }
             }
         }
@@ -451,18 +454,20 @@ export class OnScreenDevice extends InputDevice {
     _handleTouchEnd(event) {
         event.preventDefault();
 
+        // Browsers cancel touches, eg: when a notification or a system gesture takes them
+        const liftTime = event.type === 'touchcancel' ? undefined : event.timeStamp;
         for (let i = 0; i < event.changedTouches.length; i++) {
-            this._endTouch(event.changedTouches[i]);
+            this._endTouch(event.changedTouches[i], liftTime);
         }
         this._updateUITouch();
     }
 
-    _endTouch(touch) {
+    _endTouch(touch, liftTime) {
         const touchData = this.activeTouches.get(touch.identifier);
         if (!touchData) return;
 
         touchData.controls.forEach(control => {
-            control.handleTouchEnd(touch);
+            control.handleTouchEnd(touch, liftTime);
         });
 
         this._layoutEditor.end(touch.identifier);
