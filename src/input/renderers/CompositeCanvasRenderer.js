@@ -170,7 +170,7 @@ export class CompositeCanvasRenderer extends AbstractRenderer {
             const canvasId = this.visualToCanvas.get(visual.id);
             const canvasData = this.canvases.get(canvasId);
             
-            if (!canvasData) continue;
+            if (!canvasData || visual.visible === false) continue;
             
             // No coordinate adjustment needed - just render as-is
             this._renderVisual(canvasData, visual);

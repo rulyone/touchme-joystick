@@ -56,6 +56,7 @@ export class ThreeJSRenderer extends AbstractRenderer {
         
         const mesh = new THREE.Mesh(geometry, this._createMaterial(type, options));
         mesh.position.set(options.position.x, options.position.y, options.position.z || 0);
+        mesh.visible = options.visible ?? true;
         mesh.userData.visualType = type;
         if (type === 'button' && options.label) {
             const label = this._createLabel(options.label, options.labelColor ?? 0xffffff, mesh.material.opacity);
@@ -145,6 +146,10 @@ export class ThreeJSRenderer extends AbstractRenderer {
             if (visual.userData.label) {
                 this._placeLabel(visual.userData.label, properties.size);
             }
+        }
+        
+        if (properties.visible !== undefined) {
+            visual.visible = properties.visible;
         }
         
         if (properties.scale !== undefined) {

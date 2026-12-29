@@ -190,9 +190,13 @@ createJoystick(options)              // Create visual joystick
   label: 'A',                        // Button label. By default its short name (A, LB...), '' for none
   labelColor: 0xffffff,              // Color of the label (hex or string)
   color: 0xff0000,                   // Color (hex or string)
-  activeColor: 0xff5959,             // Color while pressed, a lighter shade of color by default
+  activeColor: 0xff5959,             // Only buttons: color while pressed, a lighter shade of color by default
+  knobColor: 0xffffff,               // Only joysticks: color of the knob, same as color by default
+  opacity: 0.7,                      // From 0 (invisible) to 1 (solid)
 }
 ```
+
+> **Changed:** joysticks used to ignore `color` and were always grey. Without a `color` they still are.
 
 ## Standard Mapping
 
@@ -246,7 +250,8 @@ const joystick = device.createJoystick({
   floating: true,
   // Optional: where it reacts to touches, in fractions of the canvas. By default the left half
   // for the left stick and the right half for the right stick
-  area: { left: 0, right: 0.5, top: 0.3, bottom: 1 }
+  area: { left: 0, right: 0.5, top: 0.3, bottom: 1 },
+  hideUntilTouched: true  // Optional: only show it while a thumb holds it, false by default
 });
 ```
 Buttons inside the area go first, so they still work.

@@ -37,7 +37,8 @@ export class AbstractRenderer {
         return this.getCanvas();
     }
     
-    // Visual methods (optional for renderers to implement)
+    // Visual methods (optional for renderers to implement).
+    // Don't draw a visual while its visible property is false
     createVisual(type, options) { return null; }
     updateVisual(visual, properties) { }
     removeVisual(visual) { }

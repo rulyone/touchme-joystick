@@ -10,6 +10,8 @@ export class JoystickVisualControl extends VisualControl {
         this.axisY = options.axisY ?? 1;
         this.deadzone = options.deadzone ?? 0.1;
         this.gateFactor = options.gateFactor ?? 1.1;
+        this.color = options.color ?? 0x333333;
+        this.knobColor = options.knobColor ?? options.color ?? 0x666666;
 
         // A floating joystick rests at its position, but comes to any finger that lands in its area.
         // The area is in fractions of the canvas, by default the half on the side of the stick
@@ -22,6 +24,8 @@ export class JoystickVisualControl extends VisualControl {
             bottom: 1,
             ...options.area
         };
+        // Only for floating joysticks, players couldn't find the others
+        this.hideUntilTouched = this.floating && (options.hideUntilTouched ?? false);
         this._heldCenter = null; // where a floating joystick is while it's held
 
         // Same as the stick axes: right and up are positive
@@ -78,16 +82,18 @@ export class JoystickVisualControl extends VisualControl {
                 position: this.position,
                 innerRadius: this.size * 0.8,
                 outerRadius: this.size,
-                color: 0x333333,
-                opacity: 0.5
+                color: this.color,
+                opacity: this.opacity ?? 0.5,
+                visible: !this.hideUntilTouched
             });
             
             // Create knob
             this.knobVisual = this.renderer.createVisual('joystick-knob', {
                 position: { ...this.position, z: (this.position.z || 0) + 0.01 },
                 radius: this.size * 0.3,
-                color: 0x666666,
-                opacity: 0.7
+                color: this.knobColor,
+                opacity: this.opacity ?? 0.7,
+                visible: !this.hideUntilTouched
             });
             this.visual = this.baseVisual;
         }
@@ -132,6 +138,7 @@ export class JoystickVisualControl extends VisualControl {
         if (this.floating) {
             this._heldCenter = { ...this._position, x: worldPos.x, y: worldPos.y };
             this._updateBasePosition();
+            this._updateVisibility();
         }
 
         // Thumbs also reach the stick from outside of the ring, it stays centered until they move
@@ -198,6 +205,7 @@ export class JoystickVisualControl extends VisualControl {
             if (this._heldCenter) {
                 this._heldCenter = null;
                 this._updateBasePosition();
+                this._updateVisibility();
             }
             this._updateKnobPosition();
 
@@ -208,6 +216,14 @@ export class JoystickVisualControl extends VisualControl {
                 y: 0
             });
         }
+    }
+
+    _updateVisibility() {
+        if (!this.hideUntilTouched) return;
+
+        const visible = this.touchId !== null;
+        this.renderer.updateVisual(this.baseVisual, { visible });
+        this.renderer.updateVisual(this.knobVisual, { visible });
     }
 
     _updateBasePosition() {

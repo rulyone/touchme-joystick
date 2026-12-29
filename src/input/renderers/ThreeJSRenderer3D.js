@@ -35,6 +35,8 @@ export class ThreeJSRenderer3D extends ThreeJSRenderer {
         
         return new THREE.MeshPhongMaterial({
             color: new THREE.Color(options.color),
+            transparent: options.opacity !== undefined, // solid by default
+            opacity: options.opacity ?? 1,
             shininess: 100,
             specular: 0x222222
         });

@@ -20,6 +20,7 @@ export class VisualControl extends EventEmitter {
 
         this._position = options.position;
         this._size = options.size ?? 1;
+        this.opacity = options.opacity; // each renderer has its own default
 
         this.visual = null;
         this.touchId = null;
@@ -60,6 +61,7 @@ export class VisualControl extends EventEmitter {
                 position: this.position,
                 size: this.size,
                 color: this.color,
+                opacity: this.opacity,
                 label: this.label,
                 labelColor: this.labelColor
             });

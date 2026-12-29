@@ -84,6 +84,8 @@ export class Canvas2DRenderer extends AbstractRenderer {
         this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
         
         for (const visual of this.visuals.values()) {
+            if (visual.visible === false) continue;
+            
             this.ctx.save();
             this.ctx.scale(this.pixelRatio, this.pixelRatio);
             
