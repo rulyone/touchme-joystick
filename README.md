@@ -374,9 +374,11 @@ const joystick = device.createJoystick({
     down: 'DPAD_DOWN',
     left: 'DPAD_LEFT',
     right: 'DPAD_RIGHT',
-    tap: 'A'
+    tap: 'A',
+    doubleTap: 'B'
   },
-  sliceDistance: 16   // Optional: how far a thumb goes before it's a slice, less than that is a tap
+  sliceDistance: 16,  // Optional: how far a thumb goes before it's a slice, less than that is a tap
+  doubleTapTime: 300  // Optional: how long after a tap another one can land to be a double tap, in milliseconds
 });
 
 if (inputManager.isButtonJustPressed('DPAD_UP')) player.stepUp();
@@ -386,13 +388,16 @@ if (inputManager.isButtonJustPressed('DPAD_UP')) player.stepUp();
 
 Each touch is one slice or one tap. A slice is pressed as soon as the thumb goes far enough, until it lifts. A tap is pressed when the thumb lifts, before that it could still become a slice.
 
+A double tap presses `tap` and then `doubleTap`. The first tap doesn't wait to see if there is another one, or every tap would be late. Without a button for `doubleTap` they are just two taps. If players tap fast in your game, eg: on each beat of the music, use a lower `doubleTapTime`.
+
 Buttons wait for the next `inputManager.update()`. Games that need the exact moment, like the ones that follow music, can listen to the joystick:
 ```javascript
 // When the thumb got to sliceDistance, worked out between two touch events
 joystick.on('slice', ({ direction, time }) => hop(direction, time));
 
 // It was a tap if there is no direction. Canceled: the player didn't lift it, eg: a phone call came in
-joystick.on('lift', ({ direction, canceled, time }) => {
+// doubleTap: it's the second tap of a double one
+joystick.on('lift', ({ direction, canceled, doubleTap, time }) => {
   if (!direction && !canceled) start(time);
 });
 ```

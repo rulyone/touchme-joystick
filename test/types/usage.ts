@@ -22,13 +22,15 @@ const joystick = device.createJoystick({
 joystick.position = { x: 90, y: window.innerHeight - 90 };
 const slicer = device.createJoystick({
     id: 'slicer', position: { x: 100, y: 300 }, floating: true, followThumb: true, sliceDistance: 20,
-    buttons: { up: 'DPAD_UP', down: 'DPAD_DOWN', left: 'DPAD_LEFT', right: 'DPAD_RIGHT', tap: 17 }
+    buttons: { up: 'DPAD_UP', down: 'DPAD_DOWN', left: 'DPAD_LEFT', right: 'DPAD_RIGHT', tap: 17, doubleTap: 'B' },
+    doubleTapTime: 250
 });
 slicer.sliceDistance = 16;
+slicer.doubleTapTime = 300;
 const tapButton: number | undefined = slicer.buttons.tap;
 slicer
     .on('slice', ({ direction, time }) => { const text: string = direction + time.toFixed(); })
-    .on('lift', ({ direction, canceled, time }) => { const isTap: boolean = direction === null && !canceled; })
+    .on('lift', ({ direction, canceled, doubleTap, time }) => { const isTap: boolean = direction === null && !canceled && !doubleTap; })
     .on('change', ({ x, y, time }) => { const sum: number = x + y + time; });
 const button = device.createButton({
     id: 'a', position: { x: 400, y: 300 }, size: 30, buttonIndex: StandardMapping.buttons.A,

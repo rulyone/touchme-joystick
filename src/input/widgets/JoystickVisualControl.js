@@ -3,7 +3,10 @@ import { applyDeadzone } from "../core/Deadzone.js";
 import { Slice } from "../core/Slice.js";
 import { parseButtons } from "../core/StandardMapping.js";
 
-const ACTIONS = ['up', 'down', 'left', 'right', 'tap'];
+const ACTIONS = ['up', 'down', 'left', 'right', 'tap', 'doubleTap'];
+
+// Taps further apart than this are of two thumbs, in pixels of the page
+const DOUBLE_TAP_REACH = 100;
 
 // Joystick Control
 export class JoystickVisualControl extends VisualControl {
@@ -32,11 +35,14 @@ export class JoystickVisualControl extends VisualControl {
         this.hideUntilTouched = this.floating && (options.hideUntilTouched ?? false);
         // Get dragged along by a thumb that goes further than the knob can
         this.followThumb = options.followThumb ?? false;
-        // Buttons that slices and taps press: up, down, left, right and tap -> button index
+        // Buttons that slices and taps press: up, down, left, right, tap and doubleTap -> button index
         this.buttons = parseButtons(options.buttons ?? {}, ACTIONS, 'joystick');
         // How far a thumb goes before it's a slice, in pixels of the page. Less than that is a tap
         this.sliceDistance = options.sliceDistance ?? 16;
         this._slice = null; // of the finger that holds it
+        // How long after a tap another one can land to be a double tap, in milliseconds
+        this.doubleTapTime = options.doubleTapTime ?? 300;
+        this._lastTap = null; // where it was and when it lifted, if the next one can make it double
         this._isMirrored = false;
         this._heldCenter = null; // where the joystick is while it's held, if that's not its position
 
@@ -257,9 +263,12 @@ export class JoystickVisualControl extends VisualControl {
     // Without a liftTime the player didn't lift the thumb: the browser or the game took it away
     handleTouchEnd(touch, liftTime) {
         if (this.touchId === touch.identifier) {
-            const { direction } = this._slice;
+            const { direction, landing } = this._slice;
             const canceled = liftTime === undefined;
             const time = liftTime ?? performance.now();
+            const isTap = direction === null && !canceled;
+            const doubleTap = isTap && this._isSoonAfterTap(landing);
+            this._lastTap = isTap && !doubleTap ? { x: landing.x, y: landing.y, time } : null;
             this._slice = null;
             this.touchId = null;
             this.isActive = false;
@@ -283,12 +292,21 @@ export class JoystickVisualControl extends VisualControl {
 
             if (direction !== null) {
                 this._release(direction);
-            } else if (!canceled) {
-                this._press('tap');
-                this._release('tap');
+            } else if (isTap) {
+                // Without a button for double taps, they are two taps
+                const action = doubleTap && 'doubleTap' in this.buttons ? 'doubleTap' : 'tap';
+                this._press(action);
+                this._release(action);
             }
-            this.emit('lift', { direction, canceled, time });
+            this.emit('lift', { direction, canceled, doubleTap, time });
         }
+    }
+
+    _isSoonAfterTap({ x, y, time }) {
+        const tap = this._lastTap;
+        return tap !== null
+            && time - tap.time <= this.doubleTapTime
+            && Math.hypot(x - tap.x, y - tap.y) <= DOUBLE_TAP_REACH;
     }
 
     _updateVisibility() {
