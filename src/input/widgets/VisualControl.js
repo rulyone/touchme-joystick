@@ -20,7 +20,7 @@ export class VisualControl extends EventEmitter {
 
         this._position = options.position;
         this._size = options.size ?? 1;
-        this.opacity = options.opacity; // each renderer has its own default
+        this._opacity = options.opacity; // each renderer has its own default
 
         this.visual = null;
         this.touchId = null;
@@ -30,11 +30,7 @@ export class VisualControl extends EventEmitter {
 
     set position(newPos) {
         this._position = newPos;
-        if (this.visual && this.renderer) {
-            this.renderer.updateVisual(this.visual, {
-                position: newPos
-            });
-        }
+        this._updateVisuals({ position: newPos });
     }
 
     get position() {
@@ -43,15 +39,31 @@ export class VisualControl extends EventEmitter {
 
     set size(newSize) {
         this._size = newSize;
-        if (this.visual && this.renderer) {
-            this.renderer.updateVisual(this.visual, {
-                size: newSize
-            });
-        }
+        this._updateVisuals({ size: newSize });
     }
 
     get size() {
         return this._size;
+    }
+
+    set opacity(newOpacity) {
+        this._opacity = newOpacity;
+        this._updateVisuals({ opacity: newOpacity });
+    }
+
+    get opacity() {
+        return this._opacity;
+    }
+
+    // Everything the renderer draws for this control
+    _getVisuals() {
+        return [this.visual];
+    }
+
+    _updateVisuals(properties) {
+        for (const visual of this._getVisuals()) {
+            if (visual) this.renderer?.updateVisual(visual, properties);
+        }
     }
 
     _createVisual() {
@@ -101,8 +113,37 @@ export class VisualControl extends EventEmitter {
         return distance <= (this.size + touchRadius);
     }
 
+    _getWorldPosition(screenX, screenY, canvasId) {
+        if (canvasId && typeof this.renderer?.screenToWorldForCanvas === 'function') {
+            const pos = this.renderer.screenToWorldForCanvas(canvasId, screenX, screenY);
+            if (pos) {
+                return pos;
+            }
+        }
+
+        return this.renderer?.screenToWorld?.(screenX, screenY) || null;
+    }
+
     updateVisualState() {
         // Override in subclasses
+    }
+
+    // Whether a button has to look pressed while nobody touches this control
+    _isShownPressed(buttonIndex, visualMode, playerIndex) {
+        switch(visualMode) {
+            case 'all-inputs':
+                // Show input from ANY device
+                return this.inputManager?.isButtonPressed(buttonIndex) ?? false;
+
+            case 'player-device':
+                // Show input from the devices of a player
+                return this.inputManager?.isButtonPressedForPlayer(buttonIndex, playerIndex) ?? false;
+
+            case 'touch-only':
+            default:
+                // Only show touch input
+                return this.parentDevice?.buttons[buttonIndex]?.pressed ?? false;
+        }
     }
 
     handleTouchStart(touch, screenX, screenY) {
@@ -128,7 +169,7 @@ export class VisualControl extends EventEmitter {
 
     dispose() {
         if (this.renderer && this.renderer.removeVisual) {
-            this.renderer.removeVisual(this.visual);
+            this._getVisuals().forEach(visual => this.renderer.removeVisual(visual));
         }
     }
 

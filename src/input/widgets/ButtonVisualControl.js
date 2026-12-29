@@ -9,7 +9,7 @@ function getDefaultLabel(buttonIndex) {
 }
 
 // 35% closer to white. Returns colors other than hex numbers and hex strings as they are
-function lighten(color) {
+export function lighten(color) {
     if (typeof color === 'string') {
         const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color)?.[1];
         if (!hex) return color;
@@ -80,33 +80,7 @@ export class ButtonVisualControl extends VisualControl {
     updateVisualState(visualMode = 'touch-only', playerIndex = 0) {
         if (this.touchId !== null) return; // Don't update if being touched
         
-        let isPressed = false;
-        
-        switch(visualMode) {
-            case 'all-inputs':
-                // Show input from ANY device
-                if (this.inputManager) {
-                    isPressed = this.inputManager.isButtonPressed(this.buttonIndex);
-                }
-                break;
-                
-            case 'player-device':
-                // Show input from specific player's device
-                if (this.inputManager) {
-                    isPressed = this.inputManager.isButtonPressedForPlayer(this.buttonIndex, playerIndex);
-                }
-                break;
-                
-            case 'touch-only':
-            default:
-                // Only show touch input
-                if (this.parentDevice) {
-                    isPressed = this.parentDevice.buttons[this.buttonIndex]?.pressed || false;
-                }
-                break;
-        }
-        
-        this.setHighlight(isPressed);
+        this.setHighlight(this._isShownPressed(this.buttonIndex, visualMode, playerIndex));
     }
 
 }

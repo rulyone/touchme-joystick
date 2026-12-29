@@ -1,4 +1,5 @@
 import { AbstractRenderer } from "./AbstractRenderer.js";
+import { traceDPadArm } from "./dpadArm.js";
 import * as THREE from 'three';
 
 const SEGMENTS = 64;
@@ -58,6 +59,7 @@ export class ThreeJSRenderer extends AbstractRenderer {
         mesh.position.set(options.position.x, options.position.y, options.position.z || 0);
         mesh.visible = options.visible ?? true;
         mesh.userData.visualType = type;
+        mesh.userData.direction = options.direction; // of the arm of a D-pad
         if (type === 'button' && options.label) {
             const label = this._createLabel(options.label, options.labelColor ?? 0xffffff, mesh.material.opacity);
             this._placeLabel(label, options.size);
@@ -69,7 +71,7 @@ export class ThreeJSRenderer extends AbstractRenderer {
     }
     
     // Returns null if the options don't include the size of the given type
-    _createGeometry(type, { size, innerRadius, outerRadius, radius }) {
+    _createGeometry(type, { size, innerRadius, outerRadius, radius, direction }) {
         if (type === 'button' && size !== undefined) {
             return this._createButtonGeometry(size);
         }
@@ -79,11 +81,20 @@ export class ThreeJSRenderer extends AbstractRenderer {
         if (type === 'joystick-knob' && radius !== undefined) {
             return new THREE.CircleGeometry(radius, SEGMENTS);
         }
+        if (type === 'dpad-arm' && size !== undefined) {
+            const shape = new THREE.Shape();
+            traceDPadArm(shape, direction, 0, 0, size, this.yDown);
+            return this._createArmGeometry(shape, size);
+        }
         return null;
     }
     
     _createButtonGeometry(size) {
         return new THREE.CircleGeometry(size, SEGMENTS);
+    }
+    
+    _createArmGeometry(shape, size) {
+        return new THREE.ShapeGeometry(shape);
     }
     
     _createMaterial(type, options) {
@@ -138,7 +149,13 @@ export class ThreeJSRenderer extends AbstractRenderer {
             visual.material.color.set(properties.color);
         }
         
-        const geometry = this._createGeometry(visual.userData.visualType, properties);
+        if (properties.opacity !== undefined) {
+            this._updateOpacity(visual.material, properties.opacity);
+            this._updateOpacity(visual.userData.label?.material, properties.opacity);
+        }
+        
+        const { visualType, direction } = visual.userData;
+        const geometry = this._createGeometry(visualType, { ...properties, direction });
         if (geometry) {
             visual.geometry.dispose();
             visual.geometry = geometry;
@@ -162,6 +179,16 @@ export class ThreeJSRenderer extends AbstractRenderer {
                 properties.position.y,
                 properties.position.z ?? visual.position.z
             );
+        }
+    }
+    
+    _updateOpacity(material, opacity) {
+        if (!material) return;
+        
+        material.opacity = opacity;
+        if (!material.transparent) {
+            material.transparent = true;
+            material.needsUpdate = true;
         }
     }
     

@@ -24,6 +24,9 @@ const button = device.createButton({
     label: 'A', labelColor: '#000000', color: 0xff0000, activeColor: 0xff5959
 });
 button.color = '#00ff00';
+const dpad = device.createDPad({ id: 'dpad', position: { x: 100, y: 100 }, size: 60, activeColor: 0xffffff, diagonals: false, deadzone: 0.3 });
+dpad.diagonals = true;
+for (const control of device.controls.values()) control.opacity = 0.5;
 
 const stick: { x: number; y: number } = inputManager.getStick('LEFT');
 const pressed: boolean = inputManager.isButtonPressed(StandardMapping.buttons.A) || inputManager.isButtonPressed('START');
@@ -71,7 +74,7 @@ inputManager.createOnScreenDevice({ renderer: new CustomRenderer() });
 inputManager.addDevice(new InputDevice('mine')).connected;
 inputManager.getDevices().filter((device) => device instanceof GamepadDevice).forEach((pad) => pad.invertYAxis);
 for (const control of device.controls.values()) {
-    if (control.type === 'joystick') control.currentValue.x; else control.buttonIndex;
+    if (control.type === 'joystick') control.currentValue.x; else if (control.type === 'button') control.buttonIndex; else control.diagonals;
 }
 
 // Mistakes that have to be caught
@@ -87,5 +90,7 @@ inputManager.createOnScreenDevice({});
 device.createButton({ position: { x: 0, y: 0 } });
 // @ts-expect-error only joysticks can float
 device.createButton({ id: 'b', position: { x: 0, y: 0 }, floating: true });
+// @ts-expect-error a D-pad has its own buttons
+device.createDPad({ id: 'd', position: { x: 0, y: 0 }, buttonIndex: 12 });
 // @ts-expect-error there is no such stick direction
 inputManager.createKeyboardDevice({ keys: { KeyF: 'LEFT_STICK_FORWARD' } });

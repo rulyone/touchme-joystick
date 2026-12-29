@@ -232,7 +232,7 @@ export interface OnScreenDeviceOptions {
     thumbRadius?: number;
     /** Shape of the sticks: 1.0 is a circle, 1.414 a square, 1.1 (default) a rounded square. */
     stickGateFactor?: number;
-    /** Let a thumb that holds a joystick press the buttons it slides over, false by default. */
+    /** Let a thumb that holds a joystick or a D-pad press the buttons it slides over, false by default. */
     stickPressesButtons?: boolean;
 }
 
@@ -240,7 +240,7 @@ export class OnScreenDevice extends InputDevice {
     constructor(options: OnScreenDeviceOptions & { inputManager?: InputManager });
 
     readonly renderer: AbstractRenderer;
-    readonly controls: ReadonlyMap<string, ButtonControl | JoystickControl>;
+    readonly controls: ReadonlyMap<string, ButtonControl | JoystickControl | DPadControl>;
     /** One for every finger on the canvas. */
     readonly activeTouches: ReadonlyMap<number | 'mouse', unknown>;
     thumbRadius: number;
@@ -248,6 +248,8 @@ export class OnScreenDevice extends InputDevice {
 
     createButton(options: ButtonOptions): ButtonControl;
     createJoystick(options: JoystickOptions): JoystickControl;
+    /** Presses the DPAD_UP, DPAD_DOWN, DPAD_LEFT and DPAD_RIGHT buttons. */
+    createDPad(options: DPadOptions): DPadControl;
     removeControl(controlId: string): void;
     setThumbRadius(radius: number): void;
 }
@@ -332,6 +334,15 @@ export interface JoystickOptions extends ControlOptions {
     hideUntilTouched?: boolean;
 }
 
+export interface DPadOptions extends ControlOptions {
+    /** Color of the pressed directions, a lighter shade of color by default. */
+    activeColor?: Color;
+    /** Press two directions at once between them, true by default. */
+    diagonals?: boolean;
+    /** Center that presses nothing, relative to the size. 0.2 by default. */
+    deadzone?: number;
+}
+
 export interface JoystickArea {
     left: number;
     right: number;
@@ -346,7 +357,9 @@ export interface Control {
     readonly id: string;
     position: Position;
     size: number;
-    readonly opacity: number | undefined;
+    /** From 0 (invisible) to 1 (solid), undefined for the default of the renderer. */
+    get opacity(): number | undefined;
+    set opacity(opacity: number);
     /** Finger on the control, or null. */
     readonly touchId: number | 'mouse' | null;
     updateVisualState(visualMode?: VisualMode, playerIndex?: number): void;
@@ -377,6 +390,14 @@ export interface JoystickControl extends Control {
     readonly currentValue: Readonly<StickValue>;
 }
 
+export interface DPadControl extends Control {
+    readonly type: 'dpad';
+    color: Color;
+    activeColor: Color;
+    diagonals: boolean;
+    deadzone: number;
+}
+
 // ---------- Renderers ----------
 
 export interface WorldPosition {
@@ -385,7 +406,8 @@ export interface WorldPosition {
     canvasId?: string | null;
 }
 
-export type VisualType = 'button' | 'joystick-base' | 'joystick-knob';
+/** A D-pad has a dpad-arm for each direction. */
+export type VisualType = 'button' | 'joystick-base' | 'joystick-knob' | 'dpad-arm';
 
 export interface VisualProperties {
     position?: Position;
@@ -393,8 +415,9 @@ export interface VisualProperties {
     opacity?: number;
     /** Don't draw it while this is false. */
     visible?: boolean;
-    /** Buttons only. */
+    /** Buttons and arms of a D-pad only. */
     size?: number;
+    /** Buttons only. */
     label?: string;
     labelColor?: Color;
     scale?: number;
@@ -403,6 +426,9 @@ export interface VisualProperties {
     outerRadius?: number;
     /** Knob of a joystick only. */
     radius?: number;
+    /** Arms of a D-pad only. */
+    direction?: 'up' | 'down' | 'left' | 'right';
+    pressed?: boolean;
 }
 
 /** Extend it to draw the controls with any other library. */

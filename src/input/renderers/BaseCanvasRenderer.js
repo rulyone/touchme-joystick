@@ -1,4 +1,5 @@
 import { AbstractRenderer } from "./AbstractRenderer.js";
+import { traceDPadArm } from "./dpadArm.js";
 
 // What the renderers for 2D canvases have in common. They have to implement render()
 export class BaseCanvasRenderer extends AbstractRenderer {
@@ -111,6 +112,14 @@ export class BaseCanvasRenderer extends AbstractRenderer {
                 ctx.fillStyle = this._toColorString(visual.color);
                 ctx.globalAlpha = visual.opacity ?? 0.7;
                 drawCircle(visual.radius);
+                ctx.fill();
+                break;
+                
+            case 'dpad-arm':
+                ctx.fillStyle = this._toColorString(visual.color);
+                ctx.globalAlpha = visual.opacity ?? 0.7;
+                ctx.beginPath();
+                traceDPadArm(ctx, visual.direction, visual.position.x, visual.position.y, visual.size, this.yDown);
                 ctx.fill();
                 break;
                 

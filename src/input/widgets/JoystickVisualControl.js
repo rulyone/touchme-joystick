@@ -320,23 +320,8 @@ export class JoystickVisualControl extends VisualControl {
         };
     }
 
-    _getWorldPosition(screenX, screenY, canvasId) {
-        if (canvasId && typeof this.renderer?.screenToWorldForCanvas === 'function') {
-            const pos = this.renderer.screenToWorldForCanvas(canvasId, screenX, screenY);
-            if (pos) {
-                return pos;
-            }
-        }
-
-        return this.renderer?.screenToWorld?.(screenX, screenY) || null;
-    }
-
-    dispose() {
-        super.dispose();
-        if (this.renderer && this.renderer.removeVisual) {
-            if (this.baseVisual) this.renderer.removeVisual(this.baseVisual);
-            if (this.knobVisual) this.renderer.removeVisual(this.knobVisual);
-        }
+    _getVisuals() {
+        return [this.baseVisual, this.knobVisual];
     }
 
 }
