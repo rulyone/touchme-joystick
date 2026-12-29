@@ -3,7 +3,7 @@
 export class Slice {
     constructor(x, y, time, distance) {
         this.direction = null; // only one for each touch, or going back to slice again would be another one
-        this._landing = { x, y };
+        this.landing = { x, y, time };
         this._distance = distance;
         this._last = { right: 0, up: 0, time };
     }
@@ -13,7 +13,7 @@ export class Slice {
         if (this.direction !== null) return null;
 
         const last = this._last;
-        const current = { right: x - this._landing.x, up: this._landing.y - y, time };
+        const current = { right: x - this.landing.x, up: this.landing.y - y, time };
         this._last = current;
 
         // The longest side decides

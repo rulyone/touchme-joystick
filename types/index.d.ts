@@ -357,10 +357,13 @@ export interface JoystickOptions extends ControlOptions {
     buttons?: Partial<Record<JoystickAction, ButtonName | number>>;
     /** How far a thumb goes before it's a slice, in pixels of the page. Less than that is a tap. 16 by default. */
     sliceDistance?: number;
+    /** How long after a tap another one can land to be a double tap, in milliseconds. 300 by default. */
+    doubleTapTime?: number;
 }
 
 export type SliceDirection = 'up' | 'down' | 'left' | 'right';
-export type JoystickAction = SliceDirection | 'tap';
+/** The second tap of a double one presses doubleTap, or tap if doubleTap has no button. */
+export type JoystickAction = SliceDirection | 'tap' | 'doubleTap';
 
 /** They come as soon as the browser says it, without waiting for InputManager.update(). Times are like performance.now(). */
 export interface JoystickEvents {
@@ -368,8 +371,11 @@ export interface JoystickEvents {
     change: StickValue & { axisX: number; axisY: number; time: number };
     /** A thumb went as far as sliceDistance, once for each touch. The time is when it got there. */
     slice: { direction: SliceDirection; time: number };
-    /** The thumb is gone. It was a tap if there is no direction, unless the browser or the game canceled it. */
-    lift: { direction: SliceDirection | null; canceled: boolean; time: number };
+    /**
+     * The thumb is gone. It was a tap if there is no direction, unless the browser or the game canceled it.
+     * doubleTap is true for the second tap of a double one.
+     */
+    lift: { direction: SliceDirection | null; canceled: boolean; doubleTap: boolean; time: number };
 }
 
 /** Distances to the closest edges of the canvas, and the size relative to the one that the game set. */
@@ -449,9 +455,10 @@ export interface JoystickControl extends Control, EventEmitter<JoystickEvents> {
     readonly hideUntilTouched: boolean;
     followThumb: boolean;
     area: JoystickArea;
-    /** Index of the button of each slice, and of a tap. */
+    /** Index of the button of each slice and tap. */
     readonly buttons: Readonly<Partial<Record<JoystickAction, number>>>;
     sliceDistance: number;
+    doubleTapTime: number;
     readonly currentValue: Readonly<StickValue>;
 }
 

@@ -8,7 +8,7 @@ import { ThreeJSRenderer } from '../src/input/renderers/ThreeJSRenderer.js';
 globalThis.requestAnimationFrame = () => {};
 
 const BUTTONS = { up: 'DPAD_UP', down: 'DPAD_DOWN', left: 'DPAD_LEFT', right: 'DPAD_RIGHT', tap: 'A' };
-const NAMES = { 0: 'tap', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+const NAMES = { 0: 'tap', 1: 'double', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
 const LANDS = [100, 200];
 
 function setup(options, { renderer = createRenderer(), device: deviceOptions } = {}) {
@@ -139,7 +139,7 @@ describe('slices of a joystick', () => {
         touch('touchend', 100, 160, 1050);
         assert.deepEqual(heard, [
             { type: 'slice', direction: 'up', time: 1014 },
-            { type: 'lift', direction: 'up', canceled: false, time: 1050 }
+            { type: 'lift', direction: 'up', canceled: false, doubleTap: false, time: 1050 }
         ]);
     });
 
@@ -170,7 +170,7 @@ describe('taps on a joystick', () => {
         assert.deepEqual(frames(), []);
         touch('touchend', 105, 195, 30);
         assert.deepEqual(frames(), ['tap', '-tap']);
-        assert.deepEqual(heard, [{ type: 'lift', direction: null, canceled: false, time: 30 }]);
+        assert.deepEqual(heard, [{ type: 'lift', direction: null, canceled: false, doubleTap: false, time: 30 }]);
     });
 
     it('vibrate like any other button', () => {
@@ -196,7 +196,7 @@ describe('taps on a joystick', () => {
             advance(5);
             end(all);
             assert.deepEqual(all.frames(), [], name);
-            assert.deepEqual(all.heard, [{ type: 'lift', direction: null, canceled: true, time: performance.now() }], name);
+            assert.deepEqual(all.heard, [{ type: 'lift', direction: null, canceled: true, doubleTap: false, time: performance.now() }], name);
         }
     });
 
@@ -205,6 +205,81 @@ describe('taps on a joystick', () => {
         flick(0, -40, 'touchcancel');
         assert.deepEqual(frames(), ['up', '-up']);
         assert.equal(heard.at(-1).canceled, true);
+    });
+});
+
+describe('double taps on a joystick', () => {
+    // Each tap: when it lands and where. It takes 50 ms to lift
+    const tapAt = (options, ...taps) => {
+        const all = setup({ buttons: { ...BUTTONS, doubleTap: 'B' }, ...options });
+        for (const [time, x = 100, y = 200] of taps) {
+            all.touch('touchstart', x, y, time);
+            all.touch('touchend', x, y, time + 50);
+            all.pressed = [...(all.pressed ?? []), ...all.frames().filter((name) => !name.startsWith('-'))];
+        }
+        return all;
+    };
+
+    it('press tap and then doubleTap', () => {
+        const { pressed, heard } = tapAt({}, [0], [200]);
+        assert.deepEqual(pressed, ['tap', 'double']);
+        assert.deepEqual(heard.map(({ doubleTap }) => doubleTap), [false, true]);
+    });
+
+    it('are two taps without a button for them', () => {
+        const { pressed, heard } = tapAt({ buttons: BUTTONS }, [0], [200]);
+        assert.deepEqual(pressed, ['tap', 'tap']);
+        assert.equal(heard.at(-1).doubleTap, true); // the event always says it
+    });
+
+    it('start again after the second tap', () => {
+        assert.deepEqual(tapAt({}, [0], [150], [300], [450], [600]).pressed, ['tap', 'double', 'tap', 'double', 'tap']);
+    });
+
+    it('have to be soon after the first one lifts', () => {
+        assert.deepEqual(tapAt({}, [0], [350]).pressed, ['tap', 'double']);
+        assert.deepEqual(tapAt({}, [0], [351]).pressed, ['tap', 'tap']);
+        assert.deepEqual(tapAt({}, [0], [351], [600]).pressed, ['tap', 'tap', 'double'], 'the late one can be the first');
+        assert.deepEqual(tapAt({ doubleTapTime: 100 }, [0], [150], [301]).pressed, ['tap', 'double', 'tap']);
+        assert.deepEqual(tapAt({ doubleTapTime: 100 }, [0], [151]).pressed, ['tap', 'tap']);
+    });
+
+    it('have to be in the same place, or two thumbs would do them', () => {
+        assert.deepEqual(tapAt({}, [0, 60, 200], [150, 160, 200]).pressed, ['tap', 'double']);
+        assert.deepEqual(tapAt({ area: { right: 1 } }, [0, 60], [150, 340], [300, 60], [450, 340]).pressed, ['tap', 'tap', 'tap', 'tap']);
+    });
+
+    it('have nothing in between', () => {
+        const between = {
+            slice: ({ touch }) => { touch('touchmove', 140, 200, 110); touch('touchend', 140, 200, 120); },
+            canceled: ({ touch }) => touch('touchcancel', 100, 200, 120)
+        };
+        for (const [name, end] of Object.entries(between)) {
+            const all = tapAt({}, [0]);
+            all.touch('touchstart', 100, 200, 100);
+            end(all);
+            all.frames();
+            all.touch('touchstart', 100, 200, 170);
+            all.touch('touchend', 100, 200, 200);
+            assert.deepEqual(all.frames(), ['tap', '-tap'], name);
+        }
+    });
+
+    it('can end in a slice, which is only a slice', () => {
+        const { touch, frames } = tapAt({}, [0]);
+        touch('touchstart', 100, 200, 150);
+        touch('touchmove', 100, 150, 170);
+        touch('touchend', 100, 150, 190);
+        assert.deepEqual(frames(), ['up', '-up']);
+    });
+
+    it('are seen even if both taps come between two frames', () => {
+        const { touch, heard } = setup({ buttons: { ...BUTTONS, doubleTap: 'B' } });
+        for (const time of [0, 8]) {
+            touch('touchstart', 100, 200, time);
+            touch('touchend', 100, 200, time + 4);
+        }
+        assert.deepEqual(heard.map(({ doubleTap }) => doubleTap), [false, true]);
     });
 });
 
