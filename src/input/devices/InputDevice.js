@@ -1,5 +1,8 @@
 import { EventEmitter } from '../core/EventEmitter.js';
 
+// Presses held at least this long are long presses
+const LONG_PRESS_MS = 500;
+
 // Base InputDevice class
 export class InputDevice extends EventEmitter {
     constructor(id) {
@@ -16,48 +19,38 @@ export class InputDevice extends EventEmitter {
     update(deltaTime) {
         this.timestamp = performance.now();
 
-        this.buttons.forEach((button, index) => {
+        // Commit every button first, so listeners see a consistent frame
+        this.buttons.forEach(button => button.commit());
 
-            if (button.pressed && !button.prevPressed) {
-                this.emit('buttondown', {
-                    button: index,
-                    device: this,
-                    timestamp: this.timestamp
-                });
+        this.buttons.forEach((button, index) => {
+            const emit = (eventName, extra) => this.emit(eventName, {
+                button: index,
+                device: this,
+                timestamp: this.timestamp,
+                ...extra
+            });
+
+            if (button.justPressed) {
+                emit('buttondown');
             }
 
-            if (!button.pressed && button.prevPressed) {
-                const duration = button.getPressedDuration();
-                this.emit('buttonup', {
-                    button: index,
-                    device: this,
-                    timestamp: this.timestamp,
-                    duration: duration
-                });
+            const duration = button.justReleased
+                ? button.lastPressDuration
+                : button.getPressedDuration();
 
-                if (duration < 500) {
-                    this.emit('buttonpress', {
-                        button: index,
-                        device: this,
-                        timestamp: this.timestamp,
-                        duration: duration
-                    });
+            if (duration >= LONG_PRESS_MS && !button.longPressEmitted) {
+                button.longPressEmitted = true;
+                emit('buttonlongpress', { duration });
+            }
+
+            if (button.justReleased) {
+                emit('buttonup', { duration });
+
+                // Every press ends up as either a buttonpress or a buttonlongpress
+                if (!button.longPressEmitted) {
+                    emit('buttonpress', { duration });
                 }
             }
-
-            if (button.pressed && button.getPressedDuration() > 500 && !button.longPressEmitted) {
-                button.longPressEmitted = true;
-                this.emit('buttonlongpress', {
-                    button: index,
-                    device: this,
-                    timestamp: this.timestamp,
-                    duration: button.getPressedDuration()
-                });
-            }
-
-            // Update previous state for next frame
-            button.prevPressed = button.pressed;
-            button.prevTouched = button.touched;
         });
     }
 

@@ -93,6 +93,8 @@ if (inputManager.isButtonPressedForPlayer(StandardMapping.buttons.A, 1)) player2
 
 ### InputManager
 
+Button state advances once per `inputManager.update()`. Call it once per frame, before reading input.
+
 ```javascript
 // Devices
 createOnScreenDevice(options)         // Create touch controls
@@ -101,6 +103,7 @@ assignDeviceToPlayer(deviceId, playerIndex)  // Assign device to player
 // Input queries (any device)
 isButtonPressed(button)               // button: 0-16 or 'A', 'B', 'X', 'Y', etc.
 isButtonJustPressed(button)           // True on first frame pressed
+isButtonJustReleased(button)          // True on first frame released
 getStick(stick)                       // stick: 'LEFT' or 'RIGHT', returns {x, y}
 getAxis(axis)                         // axis: 0-3 or 'LEFT_STICK_X', etc.
 
@@ -110,6 +113,9 @@ getStickForPlayer(stick, playerIndex)
 
 // Events
 on('buttondown', callback)            // {button, device, playerIndex}
+on('buttonup', callback)              // {button, duration, device, playerIndex}
+on('buttonpress', callback)           // Released before 500ms, {button, duration, device, playerIndex}
+on('buttonlongpress', callback)       // Held for 500ms, {button, duration, device, playerIndex}
 on('gamepadconnected', callback)      // {device, gamepad, playerIndex}
 ```
 
