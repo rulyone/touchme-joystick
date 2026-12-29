@@ -1,6 +1,7 @@
 import { InputDevice } from "./InputDevice.js";
 import { JoystickVisualControl } from "../widgets/JoystickVisualControl.js";
 import { ButtonVisualControl } from "../widgets/ButtonVisualControl.js";
+import { DPadVisualControl } from "../widgets/DPadVisualControl.js";
 import { Button } from "../core/Button.js";
 
 let nextDeviceNumber = 1;
@@ -19,7 +20,7 @@ export class OnScreenDevice extends InputDevice {
         // If you want to have a squared stick, use 1.414
         // Other values can give some weird behaviors, up to you how to manage this
         this.stickGateFactor = options.stickGateFactor ?? 1.1;
-        // Whether a thumb that holds a joystick also presses the buttons it slides over
+        // Whether a thumb that holds a joystick or a D-pad also presses the buttons it slides over
         this.stickPressesButtons = options.stickPressesButtons ?? false;
         
         // Initialize standard gamepad layout
@@ -213,6 +214,14 @@ export class OnScreenDevice extends InputDevice {
         return this.addControl(joystick);
     }
 
+    createDPad(options) {
+        const dpad = new DPadVisualControl({
+            renderer: this.renderer,
+            ...options
+        });
+        return this.addControl(dpad);
+    }
+
     _handleTouchStart(event) {
         event.preventDefault();
         this._endLostTouches(event);
@@ -273,9 +282,9 @@ export class OnScreenDevice extends InputDevice {
             const touchData = this.activeTouches.get(touch.identifier);
             if (!touchData) continue;
 
-            // A second finger can land on a held joystick, but only the one that grabbed it holds it
+            // A second finger can land on a held joystick or D-pad, but only the one that grabbed it holds it
             const holdsStick = touchData.controls.some(control =>
-                control.type === 'joystick' && control.touchId === touch.identifier);
+                control.type !== 'button' && control.touchId === touch.identifier);
             const canEnterButtons = this.stickPressesButtons || !holdsStick;
 
             // Check all controls for touch overlap
@@ -299,7 +308,7 @@ export class OnScreenDevice extends InputDevice {
                         control.handleTouchMove(touch, screenX, screenY);
                     }
                 } else if (isCurrentlyTouched) {
-                    // For non-buttons (joysticks), maintain existing behavior
+                    // For non-buttons (joysticks and D-pads), maintain existing behavior
                     control.handleTouchMove(touch, screenX, screenY);
                 }
             }

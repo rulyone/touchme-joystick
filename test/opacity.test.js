@@ -24,6 +24,7 @@ for (const [name, create] of Object.entries(RENDERERS)) {
         const position = { x: 100, y: 100 };
         device.createButton({ id: 'button', position, size: 30, label: 'A' });
         device.createJoystick({ id: 'stick', position, size: 60 });
+        device.createDPad({ id: 'dpad', position, size: 60 });
 
         const visuals = renderer.visuals ? [...renderer.visuals.values()] : renderer.scene.children;
         const opacities = () => {

@@ -113,8 +113,37 @@ export class VisualControl extends EventEmitter {
         return distance <= (this.size + touchRadius);
     }
 
+    _getWorldPosition(screenX, screenY, canvasId) {
+        if (canvasId && typeof this.renderer?.screenToWorldForCanvas === 'function') {
+            const pos = this.renderer.screenToWorldForCanvas(canvasId, screenX, screenY);
+            if (pos) {
+                return pos;
+            }
+        }
+
+        return this.renderer?.screenToWorld?.(screenX, screenY) || null;
+    }
+
     updateVisualState() {
         // Override in subclasses
+    }
+
+    // Whether a button has to look pressed while nobody touches this control
+    _isShownPressed(buttonIndex, visualMode, playerIndex) {
+        switch(visualMode) {
+            case 'all-inputs':
+                // Show input from ANY device
+                return this.inputManager?.isButtonPressed(buttonIndex) ?? false;
+
+            case 'player-device':
+                // Show input from the devices of a player
+                return this.inputManager?.isButtonPressedForPlayer(buttonIndex, playerIndex) ?? false;
+
+            case 'touch-only':
+            default:
+                // Only show touch input
+                return this.parentDevice?.buttons[buttonIndex]?.pressed ?? false;
+        }
     }
 
     handleTouchStart(touch, screenX, screenY) {

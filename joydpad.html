@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8">
+    <title>D-Pad Demo</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #f0f0f0; user-select: none; -webkit-user-select: none; }
+        canvas { position: fixed; top: 0; left: 0; touch-action: none; }
+        #info {
+            position: fixed;
+            z-index: 1;
+            top: 10px;
+            width: 100%;
+            text-align: center;
+            font-family: Arial, sans-serif;
+            font-size: 13px;
+            color: #333;
+        }
+        #opacity { vertical-align: middle; }
+    </style>
+</head>
+<body>
+    <div id="info">
+        Collect the coins with the D-pad, the arrows or a gamepad. Hold A to go faster.<br>
+        Coins: <span id="coins">0</span>
+        <label>Controls: <input id="opacity" type="range" min="0.1" max="1" step="0.05" value="0.7"></label>
+    </div>
+    <canvas id="game"></canvas>
+    <canvas id="controls"></canvas>
+
+    <script type="module">
+        import { InputManager, StandardMapping, DefaultKeys } from './src/input/core/InputManager.js';
+        import { Canvas2DRenderer } from './src/input/renderers/Canvas2DRenderer.js';
+
+        const CELL = 30;
+        const game = document.getElementById('game');
+        const ctx = game.getContext('2d');
+
+        const inputManager = new InputManager();
+        const renderer = new Canvas2DRenderer(document.getElementById('controls'));
+        const device = inputManager.createOnScreenDevice({ renderer });
+
+        const dpad = device.createDPad({
+            id: 'dpad',
+            position: { x: 0, y: 0 }, // set in resize()
+            size: 70,
+            diagonals: false // one cell at a time
+        });
+
+        const buttonA = device.createButton({
+            id: 'buttonA',
+            position: { x: 0, y: 0 },
+            size: 35,
+            buttonIndex: StandardMapping.buttons.A,
+            color: '#ff4444'
+        });
+
+        inputManager.createKeyboardDevice({
+            keys: {
+                ...DefaultKeys,
+                ArrowUp: 'DPAD_UP',
+                ArrowDown: 'DPAD_DOWN',
+                ArrowLeft: 'DPAD_LEFT',
+                ArrowRight: 'DPAD_RIGHT'
+            }
+        });
+
+        // Players can choose how much they see of the controls
+        const opacity = document.getElementById('opacity');
+        const updateOpacity = () => {
+            for (const control of device.controls.values()) {
+                control.opacity = Number(opacity.value);
+            }
+        };
+        opacity.addEventListener('input', updateOpacity);
+
+        const DIRECTIONS = { DPAD_UP: [0, -1], DPAD_DOWN: [0, 1], DPAD_LEFT: [-1, 0], DPAD_RIGHT: [1, 0] };
+        const grid = { columns: 0, rows: 0, left: 0, top: 60 };
+        const player = { column: 2, row: 2 };
+        const coin = { column: 6, row: 5 };
+        let coins = 0;
+        let nextStep = 0;
+
+        const resize = () => {
+            const width = window.innerWidth;
+            const height = window.innerHeight;
+            const ratio = window.devicePixelRatio;
+            game.width = width * ratio;
+            game.height = height * ratio;
+            game.style.width = `${width}px`;
+            game.style.height = `${height}px`;
+            ctx.scale(ratio, ratio);
+            renderer.setSize(width, height);
+
+            dpad.position = { x: 100, y: height - 110 };
+            buttonA.position = { x: width - 70, y: height - 110 };
+
+            // On a phone in portrait the controls go below the grid, in landscape over it
+            const bottom = height > width ? height - 200 : height - 10;
+            grid.columns = Math.max(4, Math.floor((width - 20) / CELL));
+            grid.rows = Math.max(4, Math.floor((bottom - grid.top) / CELL));
+            grid.left = (width - grid.columns * CELL) / 2;
+            for (const thing of [player, coin]) {
+                thing.column = Math.min(thing.column, grid.columns - 1);
+                thing.row = Math.min(thing.row, grid.rows - 1);
+            }
+        };
+
+        const move = ([columns, rows]) => {
+            player.column = Math.max(0, Math.min(grid.columns - 1, player.column + columns));
+            player.row = Math.max(0, Math.min(grid.rows - 1, player.row + rows));
+
+            if (player.column === coin.column && player.row === coin.row) {
+                document.getElementById('coins').textContent = ++coins;
+                while (player.column === coin.column && player.row === coin.row) {
+                    coin.column = Math.floor(Math.random() * grid.columns);
+                    coin.row = Math.floor(Math.random() * grid.rows);
+                }
+            }
+        };
+
+        const drawCircle = ({ column, row }, radius, color) => {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(grid.left + (column + 0.5) * CELL, grid.top + (row + 0.5) * CELL, radius, 0, Math.PI * 2);
+            ctx.fill();
+        };
+
+        function update(now) {
+            requestAnimationFrame(update);
+            inputManager.update();
+
+            // One step when pressed, and more while held
+            for (const [button, direction] of Object.entries(DIRECTIONS)) {
+                const isNew = inputManager.isButtonJustPressed(button);
+                if (isNew || (inputManager.isButtonPressed(button) && now >= nextStep)) {
+                    move(direction);
+                    nextStep = now + (isNew ? 250 : inputManager.isButtonPressed('A') ? 50 : 120);
+                }
+            }
+
+            ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+            ctx.strokeStyle = '#dddddd';
+            for (let column = 0; column < grid.columns; column++) {
+                for (let row = 0; row < grid.rows; row++) {
+                    ctx.strokeRect(grid.left + column * CELL, grid.top + row * CELL, CELL, CELL);
+                }
+            }
+            drawCircle(coin, 8, '#ffaa00');
+            drawCircle(player, 12, '#2266cc');
+        }
+
+        resize();
+        updateOpacity();
+        window.addEventListener('resize', resize);
+        requestAnimationFrame(update);
+    </script>
+</body>
+</html>

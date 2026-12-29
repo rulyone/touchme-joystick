@@ -12,7 +12,7 @@ Here's a Demo using ThreeJS using 2 cameras, a Perspective camera to show the wo
 
 You can view the source code of the Demo at [joythreejs3Dper.html](joythreejs3Dper.html)
 
-You also have other Demos in [joyfloating.html](joyfloating.html) (floating joysticks to move and aim), joycanvasmin.html (supports multiplayer), joythreejsmin.html (only using an Ortographic camera) and joythreejs3Dmin.html (if you are only interested in the pieces that creates a touch joystick)
+You also have other Demos in [joyfloating.html](joyfloating.html) (floating joysticks to move and aim), [joydpad.html](joydpad.html) (D-pad to move on a grid, with controls you can fade), joycanvasmin.html (supports multiplayer), joythreejsmin.html (only using an Ortographic camera) and joythreejs3Dmin.html (if you are only interested in the pieces that creates a touch joystick)
 
 <img src="demo_custom_layout.png?raw=true" width="20%" alt="Custom layout demo">
 
@@ -209,10 +209,11 @@ on('gamepadconnected', callback)      // {device, gamepad, playerIndex}
 
 ```javascript
 createButton(options)                 // Create visual button
-createJoystick(options)              // Create visual joystick
+createJoystick(options)               // Create visual joystick
+createDPad(options)                   // Create visual D-pad
 ```
 
-### Button/Joystick Options
+### Control Options
 
 ```javascript
 {
@@ -223,7 +224,7 @@ createJoystick(options)              // Create visual joystick
   label: 'A',                        // Button label. By default its short name (A, LB...), '' for none
   labelColor: 0xffffff,              // Color of the label (hex or string)
   color: 0xff0000,                   // Color (hex or string)
-  activeColor: 0xff5959,             // Only buttons: color while pressed, a lighter shade of color by default
+  activeColor: 0xff5959,             // Only buttons and D-pads: color while pressed, a lighter shade of color by default
   knobColor: 0xffffff,               // Only joysticks: color of the knob, same as color by default
   opacity: 0.7,                      // From 0 (invisible) to 1 (solid)
 }
@@ -286,6 +287,24 @@ The Three.js renderers place controls on the Z=0 plane and work with orthographi
 
 If you extend `AbstractRenderer` and y grows downwards in your world (like in a canvas), set `this.yDown = true` in the constructor.
 
+## D-Pad
+
+```javascript
+const dpad = device.createDPad({
+  id: 'dpad',
+  position: { x: 100, y: 300 },
+  size: 60,
+  diagonals: true,  // Optional: false to press one direction at a time, eg: in menus and grids
+  deadzone: 0.2     // Optional: center that presses nothing, relative to the size
+});
+
+if (inputManager.isButtonJustPressed('DPAD_UP')) menu.previous();
+```
+
+It presses the `DPAD_UP`, `DPAD_DOWN`, `DPAD_LEFT` and `DPAD_RIGHT` buttons, the same as the D-pad of a gamepad. One thumb is enough, it can slide from one direction to another.
+
+If you extend `AbstractRenderer`, draw the `dpad-arm` visuals: one for each `direction`, all with the `position` and `size` of the D-pad.
+
 ## Advanced
 
 ### Floating Joystick
@@ -324,7 +343,7 @@ An optional third parameter sets the pixel ratio, `window.devicePixelRatio` by d
 For Three.js, use `setPixelRatio()` of your `WebGLRenderer`.
 
 ### Sliding Over Buttons
-A finger presses the buttons it slides over, unless it's holding a joystick. To let the thumb on the joystick press them too:
+A finger presses the buttons it slides over, unless it's holding a joystick or a D-pad. To let that thumb press them too:
 ```javascript
 const device = inputManager.createOnScreenDevice({
   renderer: renderer,
