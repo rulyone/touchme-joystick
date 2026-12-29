@@ -353,6 +353,23 @@ export interface JoystickOptions extends ControlOptions {
     followThumb?: boolean;
     /** Only show a floating joystick while a thumb holds it, false by default. */
     hideUntilTouched?: boolean;
+    /** Buttons that slices and taps press, none by default. */
+    buttons?: Partial<Record<JoystickAction, ButtonName | number>>;
+    /** How far a thumb goes before it's a slice, in pixels of the page. Less than that is a tap. 16 by default. */
+    sliceDistance?: number;
+}
+
+export type SliceDirection = 'up' | 'down' | 'left' | 'right';
+export type JoystickAction = SliceDirection | 'tap';
+
+/** They come as soon as the browser says it, without waiting for InputManager.update(). Times are like performance.now(). */
+export interface JoystickEvents {
+    /** A thumb landed, moved or lifted. */
+    change: StickValue & { axisX: number; axisY: number; time: number };
+    /** A thumb went as far as sliceDistance, once for each touch. The time is when it got there. */
+    slice: { direction: SliceDirection; time: number };
+    /** The thumb is gone. It was a tap if there is no direction, unless the browser or the game canceled it. */
+    lift: { direction: SliceDirection | null; canceled: boolean; time: number };
 }
 
 /** Distances to the closest edges of the canvas, and the size relative to the one that the game set. */
@@ -420,7 +437,7 @@ export interface ButtonControl extends Control {
     readonly isTouched: boolean;
 }
 
-export interface JoystickControl extends Control {
+export interface JoystickControl extends Control, EventEmitter<JoystickEvents> {
     readonly type: 'joystick';
     readonly axisX: number;
     readonly axisY: number;
@@ -432,6 +449,9 @@ export interface JoystickControl extends Control {
     readonly hideUntilTouched: boolean;
     followThumb: boolean;
     area: JoystickArea;
+    /** Index of the button of each slice, and of a tap. */
+    readonly buttons: Readonly<Partial<Record<JoystickAction, number>>>;
+    sliceDistance: number;
     readonly currentValue: Readonly<StickValue>;
 }
 

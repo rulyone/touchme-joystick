@@ -32,3 +32,18 @@ export function findButtonIndex(button) {
     const index = Object.hasOwn(StandardMapping.buttons, button) ? StandardMapping.buttons[button] : button;
     return Number.isInteger(index) && index >= 0 ? index : null;
 }
+
+// Index of the button of each part of a control, eg: { up: 'DPAD_UP' } of a D-pad
+export function parseButtons(buttons, parts, control) {
+    const parsed = {};
+    for (const [part, button] of Object.entries(buttons)) {
+        if (!parts.includes(part)) {
+            throw new Error(`A ${control} has no "${part}", only ${parts.join(', ')}`);
+        }
+        parsed[part] = findButtonIndex(button);
+        if (parsed[part] === null) {
+            throw new Error(`"${part}" of a ${control} is mapped to "${button}", which is not a button`);
+        }
+    }
+    return parsed;
+}

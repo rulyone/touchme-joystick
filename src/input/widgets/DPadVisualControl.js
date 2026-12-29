@@ -1,6 +1,6 @@
 import { VisualControl } from './VisualControl.js';
 import { lighten } from './ButtonVisualControl.js';
-import { StandardMapping, findButtonIndex } from '../core/StandardMapping.js';
+import { StandardMapping, parseButtons } from '../core/StandardMapping.js';
 import { DIRECTIONS, DOUBLES, POINT_SLOPE, measureDPadArm } from '../renderers/dpadArm.js';
 
 const { DPAD_UP, DPAD_DOWN, DPAD_LEFT, DPAD_RIGHT } = StandardMapping.buttons;
@@ -14,23 +14,6 @@ const DIAGONAL_REACH = Math.sin(Math.PI / 8);
 // takes longer, or a thumb between two arrows would press them again and again
 const DOUBLE_ENTER = 0.02;
 const DOUBLE_LEAVE = 0.18;
-
-function parseButtons(buttons) {
-    const parsed = {};
-    for (const [direction, button] of Object.entries(buttons)) {
-        if (!Object.hasOwn(DIRECTIONS, direction)) {
-            throw new Error(`A D-pad has no "${direction}", only ${Object.keys(DIRECTIONS).join(', ')}`);
-        }
-        parsed[direction] = findButtonIndex(button);
-        if (parsed[direction] === null) {
-            throw new Error(`"${direction}" of a D-pad is mapped to "${button}", which is not a button`);
-        }
-    }
-    if (Object.keys(parsed).length === 0) {
-        throw new Error('A D-pad needs at least one button');
-    }
-    return parsed;
-}
 
 function parseSizes(sizes, buttons) {
     for (const [direction, size] of Object.entries(sizes)) {
@@ -54,7 +37,11 @@ export class DPadVisualControl extends VisualControl {
         this.diagonals = options.diagonals ?? true;
         this.deadzone = options.deadzone ?? 0.2; // center that presses nothing, relative to the size
 
-        this.buttons = parseButtons(options.buttons ?? BUTTONS); // direction -> button index, it only has these arrows
+        // direction -> button index, it only has these arrows
+        this.buttons = parseButtons(options.buttons ?? BUTTONS, Object.keys(DIRECTIONS), 'D-pad');
+        if (Object.keys(this.buttons).length === 0) {
+            throw new Error('A D-pad needs at least one button');
+        }
         this._sizes = parseSizes(options.sizes ?? {}, this.buttons);
         this.arms = {}; // direction -> visual
         this.multiTouch = options.multiTouch ?? false; // every finger presses its own arrow

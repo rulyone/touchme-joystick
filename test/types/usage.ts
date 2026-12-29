@@ -20,6 +20,16 @@ const joystick = device.createJoystick({
     axisX: StandardMapping.axes.RIGHT_STICK_X, axisY: StandardMapping.axes.RIGHT_STICK_Y
 });
 joystick.position = { x: 90, y: window.innerHeight - 90 };
+const slicer = device.createJoystick({
+    id: 'slicer', position: { x: 100, y: 300 }, floating: true, followThumb: true, sliceDistance: 20,
+    buttons: { up: 'DPAD_UP', down: 'DPAD_DOWN', left: 'DPAD_LEFT', right: 'DPAD_RIGHT', tap: 17 }
+});
+slicer.sliceDistance = 16;
+const tapButton: number | undefined = slicer.buttons.tap;
+slicer
+    .on('slice', ({ direction, time }) => { const text: string = direction + time.toFixed(); })
+    .on('lift', ({ direction, canceled, time }) => { const isTap: boolean = direction === null && !canceled; })
+    .on('change', ({ x, y, time }) => { const sum: number = x + y + time; });
 const button = device.createButton({
     id: 'a', position: { x: 400, y: 300 }, size: 30, buttonIndex: StandardMapping.buttons.A,
     label: 'A', labelColor: '#000000', color: 0xff0000, activeColor: 0xff5959
@@ -106,5 +116,7 @@ device.createButton({ id: 'b', position: { x: 0, y: 0 }, floating: true });
 device.createDPad({ id: 'd', position: { x: 0, y: 0 }, buttonIndex: 12 });
 // @ts-expect-error D-pads have no such arrow
 device.createDPad({ id: 'd', position: { x: 0, y: 0 }, buttons: { jump: 17 } });
+// @ts-expect-error joysticks have no such action
+device.createJoystick({ id: 's', position: { x: 0, y: 0 }, buttons: { doubleUp: 17 } });
 // @ts-expect-error there is no such stick direction
 inputManager.createKeyboardDevice({ keys: { KeyF: 'LEFT_STICK_FORWARD' } });
