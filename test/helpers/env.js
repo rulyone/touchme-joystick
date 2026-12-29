@@ -95,11 +95,11 @@ export function createTouchSetup() {
 }
 
 // A manager with one physical gamepad, connected through the window event.
-export function createGamepadSetup({ held = false } = {}) {
+export function createGamepadSetup({ held = false, axes = [0, 0, 0, 0] } = {}) {
     const button = (pressed) => ({ pressed, touched: pressed, value: pressed ? 1 : 0 });
     const pad = {
         index: 0,
-        axes: [0, 0, 0, 0],
+        axes,
         buttons: Array.from({ length: 17 }, (_, i) => button(held && i === 0))
     };
     pads[0] = pad;

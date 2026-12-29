@@ -3,6 +3,7 @@ import { AbstractRenderer } from "./AbstractRenderer.js";
 export class Canvas2DRenderer extends AbstractRenderer {
     constructor(canvas) {
         super();
+        this.yDown = true;
         this.canvas = canvas;
         this.ctx = canvas.getContext('2d');
         this.visuals = new Map();

@@ -63,7 +63,7 @@ function update() {
   
   // Get input
   const stick = inputManager.getStick('LEFT');
-  player.move(stick.x, stick.y);
+  player.move(stick.x, -stick.y); // up is +1 on the stick, but y grows downwards on a canvas
   
   if (inputManager.isButtonPressed(StandardMapping.buttons.A)) {
     player.jump();
@@ -97,6 +97,10 @@ if (inputManager.isButtonPressedForPlayer(StandardMapping.buttons.A, 1)) player2
 ### InputManager
 
 Button state advances once per `inputManager.update()`. Call it once per frame, before reading input.
+
+Sticks read right and up as `+1`, left and down as `-1`, on every device and renderer.
+
+> **Changed:** touch joysticks on `Canvas2DRenderer` and `CompositeCanvasRenderer` used to read up as `-1`, the opposite of a gamepad. If your game was built around that, use `-stick.y` where it used `stick.y`.
 
 ```javascript
 // Devices
@@ -178,6 +182,8 @@ const renderer = new ThreeJSRenderer3D(scene, camera, webglRenderer);
 ```
 
 The Three.js renderers place controls on the Z=0 plane and work with orthographic and perspective cameras.
+
+If you extend `AbstractRenderer` and y grows downwards in your world (like in a canvas), set `this.yDown = true` in the constructor.
 
 ## Advanced
 

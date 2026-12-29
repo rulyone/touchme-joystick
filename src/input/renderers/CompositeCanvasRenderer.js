@@ -4,6 +4,7 @@ import { AbstractRenderer } from "./AbstractRenderer.js";
 export class CompositeCanvasRenderer extends AbstractRenderer {
     constructor() {
         super();
+        this.yDown = true;
         this.canvases = new Map(); // canvas id -> {canvas, ctx, bounds}
         this.visuals = new Map();
         this.visualToCanvas = new Map(); // visual.id -> canvas id

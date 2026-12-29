@@ -1,5 +1,9 @@
 export class AbstractRenderer {
-    constructor() {}
+    constructor() {
+        // Set to true if y grows downwards in this renderer's world, like in a canvas.
+        // Sticks always report up as +1, this tells them which way up is
+        this.yDown = false;
+    }
     
     // Convert screen coordinates to world coordinates {x, y}, or null if there is no such point
     screenToWorld(screenX, screenY) {
