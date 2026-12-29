@@ -11,7 +11,8 @@ declare const canvas: HTMLCanvasElement;
 const inputManager = new InputManager();
 const renderer = new Canvas2DRenderer(canvas);
 renderer.setSize(window.innerWidth, window.innerHeight);
-const device = inputManager.createOnScreenDevice({ renderer, thumbRadius: 20, stickGateFactor: 1.1, stickPressesButtons: true });
+const device = inputManager.createOnScreenDevice({ renderer, thumbRadius: 20, stickGateFactor: 1.1, stickPressesButtons: true, vibrateOnPress: true });
+device.vibrateOnPress = 30;
 
 const joystick = device.createJoystick({
     id: 'joystick', position: { x: 100, y: 300 }, size: 60, color: 0xffffff, knobColor: '#ff8800', opacity: 0.5,

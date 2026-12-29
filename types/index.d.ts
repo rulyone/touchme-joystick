@@ -234,6 +234,8 @@ export interface OnScreenDeviceOptions {
     stickGateFactor?: number;
     /** Let a thumb that holds a joystick or a D-pad press the buttons it slides over, false by default. */
     stickPressesButtons?: boolean;
+    /** Vibrate the phone when a button is pressed, or for how many milliseconds. False by default. */
+    vibrateOnPress?: boolean | number;
 }
 
 export class OnScreenDevice extends InputDevice {
@@ -245,6 +247,7 @@ export class OnScreenDevice extends InputDevice {
     readonly activeTouches: ReadonlyMap<number | 'mouse', unknown>;
     thumbRadius: number;
     stickPressesButtons: boolean;
+    vibrateOnPress: boolean | number;
 
     createButton(options: ButtonOptions): ButtonControl;
     createJoystick(options: JoystickOptions): JoystickControl;
