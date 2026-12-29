@@ -57,6 +57,23 @@ describe('options set to 0 or empty', () => {
     });
 });
 
+describe('default button label', () => {
+    const label = (options) => createDevice().createButton({ id: 'b', position: AT, ...options }).label;
+
+    it('is the name of the button', () => {
+        assert.deepEqual([0, 1, 2, 3, 5].map((buttonIndex) => label({ buttonIndex })), ['A', 'B', 'X', 'Y', 'RB']);
+    });
+
+    it('is empty if the name does not fit or there is none', () => {
+        assert.deepEqual([8, 9, 12, 16].map((buttonIndex) => label({ buttonIndex })), ['', '', '', '']);
+    });
+
+    it('is only used without a label', () => {
+        assert.equal(label({ buttonIndex: 1, label: 'Jump' }), 'Jump');
+        assert.equal(label({ buttonIndex: 1, label: '' }), '');
+    });
+});
+
 describe('joystick value', () => {
     it('is the same on touch start and on a move to the same point', () => {
         for (const [dx, dy] of [[30, 0], [0, -30], [-40, 35], [3, 2], [15, 40]]) {

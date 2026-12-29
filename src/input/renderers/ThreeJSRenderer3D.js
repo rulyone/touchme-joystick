@@ -2,6 +2,7 @@ import { ThreeJSRenderer } from "./ThreeJSRenderer.js";
 import * as THREE from 'three';
 
 const PRESS_DEPTH = 10;
+const THICKNESS = 0.3; // of a button, relative to its size
 
 // Same as ThreeJSRenderer, but buttons are solid cylinders that sink when pressed.
 // They need lights in the scene
@@ -19,7 +20,14 @@ export class ThreeJSRenderer3D extends ThreeJSRenderer {
     }
     
     _createButtonGeometry(size) {
-        return new THREE.CylinderGeometry(size, size, size * 0.3, 32);
+        return new THREE.CylinderGeometry(size, size, size * THICKNESS, 32);
+    }
+    
+    // On the top of the cylinder. That is y before the button is rotated to face the camera
+    _placeLabel(label, size) {
+        label.scale.setScalar(size);
+        label.rotation.x = -Math.PI / 2;
+        label.position.y = size * (THICKNESS / 2 + 0.01);
     }
     
     _createMaterial(type, options) {

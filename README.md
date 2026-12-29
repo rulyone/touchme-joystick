@@ -187,7 +187,8 @@ createJoystick(options)              // Create visual joystick
   size: 60,                          // Size in world units
   id: 'unique-id',                   // Required unique ID
   buttonIndex: 0,                    // Usage of StandardMapping values is encouraged for Physical Gamepad support
-  label: 'A',                        // Button label
+  label: 'A',                        // Button label. By default its short name (A, LB...), '' for none
+  labelColor: 0xffffff,              // Color of the label (hex or string)
   color: 0xff0000,                   // Color (hex or string)
   activeColor: 0xff5959,             // Color while pressed, a lighter shade of color by default
 }
@@ -226,6 +227,8 @@ const renderer = new ThreeJSRenderer(scene, camera, webglRenderer);
 import { ThreeJSRenderer3D } from './touchme-joystick/src/input/renderers/ThreeJSRenderer3D.js';
 const renderer = new ThreeJSRenderer3D(scene, camera, webglRenderer);
 ```
+
+> **Changed:** the Three.js renderers used to ignore `label`, now they draw it. If you put your own text or icons on the buttons, use `label: ''`. Buttons without a `label` used to say A on a canvas, whatever their `buttonIndex`.
 
 The Three.js renderers place controls on the Z=0 plane and work with orthographic and perspective cameras.
 
