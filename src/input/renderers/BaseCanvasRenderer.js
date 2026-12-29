@@ -1,6 +1,8 @@
 import { AbstractRenderer } from "./AbstractRenderer.js";
 import { traceDPadArm } from "./dpadArm.js";
 
+let nextVisualId = 1;
+
 // What the renderers for 2D canvases have in common. They have to implement render()
 export class BaseCanvasRenderer extends AbstractRenderer {
     constructor() {
@@ -18,7 +20,7 @@ export class BaseCanvasRenderer extends AbstractRenderer {
         const visual = {
             type,
             ...options,
-            id: Date.now() + Math.random()
+            id: nextVisualId++
         };
         
         this.visuals.set(visual.id, visual);
