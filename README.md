@@ -353,6 +353,19 @@ const device = inputManager.createOnScreenDevice({
 
 > **Changed:** a thumb holding a joystick used to press buttons. If your game was built around that, use `stickPressesButtons: true`.
 
+### Vibrate On Press
+Touch buttons can't be felt, a short vibration tells players that they pressed one:
+```javascript
+const device = inputManager.createOnScreenDevice({
+  renderer: renderer,
+  vibrateOnPress: true  // false by default. Or a number of milliseconds, 15 by default
+});
+
+device.vibrateOnPress = false; // It can change at any time, eg: from the settings of your game
+```
+
+It works for buttons and D-pads. Browsers that can't vibrate ignore it, like the ones on iPhones, and the others start after the first tap on the page.
+
 ### Deadzone
 Sticks ignore movements smaller than the deadzone, `0.1` by default. From there they grow smoothly from 0, in the exact direction of the thumb.
 ```javascript

@@ -4,6 +4,8 @@ import { ButtonVisualControl } from "../widgets/ButtonVisualControl.js";
 import { DPadVisualControl } from "../widgets/DPadVisualControl.js";
 import { Button } from "../core/Button.js";
 
+const PRESS_VIBRATION = 15; // milliseconds
+
 let nextDeviceNumber = 1;
 
 // Touch Input Device
@@ -22,6 +24,8 @@ export class OnScreenDevice extends InputDevice {
         this.stickGateFactor = options.stickGateFactor ?? 1.1;
         // Whether a thumb that holds a joystick or a D-pad also presses the buttons it slides over
         this.stickPressesButtons = options.stickPressesButtons ?? false;
+        // Whether the phone vibrates when a button is pressed. Can be a number of milliseconds
+        this.vibrateOnPress = options.vibrateOnPress ?? false;
         
         // Initialize standard gamepad layout
         this.axes = [0, 0, 0, 0];
@@ -162,6 +166,7 @@ export class OnScreenDevice extends InputDevice {
                 }
                 this._pressedControls.get(data.buttonIndex).add(control);
                 this._getButton(data.buttonIndex).update(true, true);
+                this._vibratePress();
             }
         });
 
@@ -205,6 +210,14 @@ export class OnScreenDevice extends InputDevice {
         return this.addControl(button);
     }
     
+    _vibratePress() {
+        if (!this.vibrateOnPress) return;
+        // Browsers don't allow it until the player has tapped the page once
+        if (navigator.userActivation?.hasBeenActive === false) return;
+
+        navigator.vibrate?.(this.vibrateOnPress === true ? PRESS_VIBRATION : this.vibrateOnPress);
+    }
+
     createJoystick(options) {
         const joystick = new JoystickVisualControl({
             renderer: this.renderer,
